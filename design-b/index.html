@@ -211,7 +211,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 <section class="slide install" hidden><div class="toolbar"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="hl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v13c-4-1-7 0-9 2-2-2-5-3-9-2z M12 7v13"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/></svg></span></div>
 <h1>Als App<br>installieren</h1><p>Tippe unten im Browser auf das <b>Teilen-Symbol</b> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></p><p class="hint">Nicht zu sehen? Tippe zuerst auf „…“.</p></section>
 <section class="slide install" hidden><div class="sheet"><div>Lesezeichen hinzufügen</div><div>Auf der Seite suchen</div><div class="hl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Zum Home-Bildschirm</div><div>Drucken</div></div>
-<h1>Zum Home-<br>Bildschirm</h1><p>Wähle <b>„Zum Home-Bildschirm“</b> und dann „Hinzufügen“. Öffne die App ab jetzt über das neue Symbol.</p><p class="hint">Ggf. nach unten wischen oder „Mehr anzeigen“ tippen. Trag deine Ausgaben erst in der App ein, sie übernimmt nichts aus dem Browser.</p></section>
+<h1>Zum Home-<br>Bildschirm</h1><p>Wähle <b>„Zum Home-Bildschirm“</b> und dann „Hinzufügen“. Öffne die App ab jetzt über das neue Symbol.</p><p class="hint">Ggf. nach unten wischen oder „Mehr anzeigen“ tippen. Fehlt der Punkt, öffne den Link in Safari. Trag deine Ausgaben erst in der App ein, sie übernimmt nichts aus dem Browser.</p></section>
 <section class="slide"><svg width="220" height="220" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/><circle cx="115" cy="115" r="56" stroke="#1f3d2b"/><circle cx="115" cy="115" r="56" stroke="#5ee08c" pathLength="100" stroke-dasharray="45 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgaben<br>auf einen Blick</h1><p>Trag ein, was du ausgibst. Die Ringe zeigen dir, wie viel du diesen Monat schon für was verbraucht hast.</p></section>
 <section class="slide" hidden><svg width="180" height="180" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgabenkreise</h1><p>Du bestimmst selbst, wie du aufteilst. Zum Beispiel:</p>
 <div class="card"><b style="color:#4c9dff">Allgemein</b>Essen, Miete, Versicherung</div><div class="card"><b style="color:#ff9a4d">Spaß</b>Kino, Essengehen, Hobbys</div>
@@ -494,25 +494,27 @@ function showSlide(n){
   page=n;for(const x of all)x.hidden=x!==slides[n];
   [...$('dots').children].forEach((x,k)=>x.className=k===n?'on':'');
   const last=n===slides.length-1,inst=seen==='ausgabenB.install';
-  $('next2').textContent=last?(inst?'Im Browser weiter':'App starten'):n===0&&!inst?'Los geht’s':'Weiter';
-  $('skip').style.visibility=last?'hidden':'';
+  $('next2').textContent=inst?(last?'Zurück':'Weiter'):last?'App starten':n===0?'Los geht’s':'Weiter';
+  $('skip').style.visibility=last||inst?'hidden':'';
 }
 function intro(){
   const get=k=>localStorage.getItem(k);
-  const inst=ios&&!app&&!get('ausgabenB.install');
+  /* im iPhone-Browser bleibt die Anleitung immer stehen: nutzbar ist nur die installierte App */
+  const inst=ios&&!app;
   if(!inst&&get('ausgabenB.intro'))return;
   seen=inst?'ausgabenB.install':'ausgabenB.intro';
   slides=all.filter(x=>x.classList.contains('install')===inst);
   $('dots').replaceChildren(...slides.map(()=>el('i')));
   showSlide(0);$('intro').showModal();
 }
-$('next2').onclick=()=>page<slides.length-1?showSlide(page+1):$('intro').close();
+$('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(0):$('intro').close();
+$('intro').oncancel=e=>e.preventDefault();
 $('skip').onclick=()=>$('intro').close();
-$('intro').onclose=()=>{try{localStorage.setItem(seen,'1');intro()}catch(x){}};
+$('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(seen,'1');intro()}catch(x){}};
 try{intro()}catch(x){}
 $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
-$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,'ausgabenB.intro','ausgabenB.install'])localStorage.removeItem(k);location.reload()};
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,'ausgabenB.intro'])localStorage.removeItem(k);location.reload()};
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
