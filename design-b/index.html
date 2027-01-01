@@ -83,9 +83,10 @@ dialog::backdrop{background:#000c}
 #intro{width:100%;height:100%;max-height:100%;padding:calc(20px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));background:#000}
 #intro[open]{display:flex;flex-direction:column}
 #skip{align-self:flex-end;color:var(--mut);min-height:44px;flex:none}
-#view{flex:1;min-height:0;overflow:hidden;margin:0 -24px}
-#track{display:flex;height:100%;transition:transform .3s ease-out}
-.slide{flex:0 0 100%;min-width:0;overflow-y:auto;overflow-x:hidden;text-align:center;padding:8px 24px 0}
+#view{flex:1;min-height:0;margin:0 -24px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#view::-webkit-scrollbar{display:none}
+#track{display:flex;height:100%}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0;overflow-y:auto;overflow-x:hidden;text-align:center;padding:8px 24px 0}
 .slide h1{font-size:28px;line-height:1.15;text-transform:none;margin:22px 0 10px}
 .slide p{color:#c7c7cc;margin:0 0 6px}
 .slide .card{text-align:left;margin:10px 0 0;color:#c7c7cc;font-size:15px}.slide .card b{display:block;font-size:18px}
@@ -173,7 +174,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .sheet{background:var(--card);border-radius:24px;padding:8px;margin-top:20px;text-align:left}
 .sheet div{display:flex;align-items:center;gap:12px;padding:13px 14px;color:#8e8e93}
 .sheet .hl{background:var(--acc);color:#fff;font-weight:600;border-radius:16px;box-shadow:0 0 0 5px #4c9dff40}
-#intro,#intro .slide{touch-action:pan-y}
+#intro,#view,#intro .slide{touch-action:pan-x pan-y}
 
 #add{height:fit-content}
 #add .grab{margin:-10px -18px 0;width:auto;height:34px;border-radius:0;background:linear-gradient(#ffffff59,#ffffff59) center/40px 5px no-repeat;touch-action:none}
@@ -541,14 +542,16 @@ $('file').onchange=async()=>{
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const all=[...document.querySelectorAll('.slide')];let slides=[],page=0,seen='';
-function showSlide(n){
-  page=n;for(const x of all)x.hidden=!slides.includes(x);
-  move(0);
+function mark(n){
+  page=n;
   [...$('dots').children].forEach((x,k)=>x.className=k===n?'on':'');
   const last=n===slides.length-1,inst=seen==='ausgabenB.install';
   $('next2').textContent=inst?(last?'Zurück':'Weiter'):last?'App starten':n===0?'Los geht’s':'Weiter';
   $('skip').style.visibility=last||inst?'hidden':'';
 }
+function showSlide(n){mark(n);$('view').scrollTo({left:n*$('view').clientWidth,behavior:'smooth'})}
+/* Wischen erledigt der Browser selbst (Scroll-Einrasten): flüssig, auch in Safari */
+$('view').addEventListener('scroll',()=>{const w=$('view').clientWidth,n=Math.round($('view').scrollLeft/w);if(w&&n!==page&&n>=0&&n<slides.length)mark(n)},{passive:true});
 function intro(){
   const get=k=>localStorage.getItem(k);
   /* im iPhone-Browser bleibt die Anleitung immer stehen: nutzbar ist nur die installierte App */
@@ -557,40 +560,17 @@ function intro(){
   seen=inst?'ausgabenB.install':'ausgabenB.intro';
   slides=all.filter(x=>x.classList.contains('install')===inst);
   $('dots').replaceChildren(...slides.map(()=>el('i')));
-  showSlide(0);$('intro').showModal();
+  for(const x of all)x.hidden=!slides.includes(x);
+  $('intro').showModal();mark(0);$('view').scrollLeft=0;
 }
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
-/* Slides mit dem Finger ziehen: die Seite läuft mit und rastet beim Loslassen ein */
-function move(dx){$('track').style.transform='translateX(calc('+(-page*100)+'% + '+dx+'px))'}
-let sx=null,sy=0,dx=0,dir='',t0=0;
-const drop=()=>{sx=null;dir='';$('track').style.transition=''};
-$('intro').addEventListener('touchstart',e=>{
-  if(e.touches.length!==1){drop();move(0);return}
-  sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;dir='';t0=e.timeStamp},{passive:true});
-$('intro').addEventListener('touchmove',e=>{
-  if(sx==null)return;
-  const x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;
-  if(!dir){if(Math.max(Math.abs(x),Math.abs(y))<6)return;dir=Math.abs(x)>Math.abs(y)?'x':'y'}
-  if(dir!=='x')return;
-  e.preventDefault();dx=x;
-  const edge=(page===0&&x>0)||(page===slides.length-1&&x<0);
-  $('track').style.transition='none';move(edge?x/4:x);
-},{passive:false});
-const end=e=>{
-  if(sx==null)return;
-  const moved=dir==='x',far=Math.abs(dx)>$('view').clientWidth/4||(Math.abs(dx)>30&&e.timeStamp-t0<250);
-  drop();if(!moved)return;
-  const n=page+(dx<0?1:-1);
-  if(far&&e.type==='touchend'&&n>=0&&n<slides.length)showSlide(n);else move(0);
-};
-$('intro').addEventListener('touchend',end);$('intro').addEventListener('touchcancel',end);
 $('intro').oncancel=e=>e.preventDefault();
 $('skip').onclick=()=>$('intro').close();
 $('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(seen,'1');intro()}catch(x){}};
 try{intro()}catch(x){}
 $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
-$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,'ausgabenB.intro'])localStorage.removeItem(k);location.reload()};
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY])localStorage.removeItem(k);location.reload()};
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
