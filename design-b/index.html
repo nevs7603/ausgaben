@@ -215,6 +215,15 @@ button{-webkit-tap-highlight-color:transparent}
 @keyframes fadeout{to{opacity:0}}
 /* Wisch-Knöpfe Stil C: Regler und Kreuz, dezent getönt */
 .sw .acts button{background:#4c9dff2e;color:#6cb0ff}.sw .acts .rm{background:#ff5a5f2e;color:#ff7a7f}
+
+/* Listen einklappbar, standardmäßig zu */
+.fold{margin-top:10px}
+.fold summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 18px;border-radius:26px;background:#ffffff0d;list-style:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary .sec{margin:0;flex:1}.fold summary span{color:var(--mut)}
+.fold summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.fold[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.fold[open] summary{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -227,14 +236,14 @@ button{-webkit-tap-highlight-color:transparent}
 
 
 
-<h2 class="sec">Buchungen</h2><section class="card"><div id="list"></div></section>
-<h2 class="sec">Monatliche Kosten</h2><section class="card"><div id="fixed"></div></section>
+<details class="fold"><summary><h2 class="sec">Buchungen</h2><span id="nlist"></span></summary><section class="card"><div id="list"></div></section></details>
+<details class="fold"><summary><h2 class="sec">Monatliche Kosten</h2><span id="nfixed"></span></summary><section class="card"><div id="fixed"></div></section></details>
 <dialog id="add" aria-label="Ausgabe"><form class="card" id="form" novalidate>
   <div class="grab"></div>
   <div class="amountrow"><input id="amount" placeholder="0" aria-label="Betrag in €" inputmode="decimal" autocomplete="off"><i id="caret" aria-hidden="true"></i><span>€</span></div>
   <div class="seg" id="cat"></div>
   <div class="seg" id="type"><button type="button" data-t="once">Einmalig</button><button type="button" data-t="monthly">Monatlich</button></div>
-  <input id="name" placeholder="Wofür?" maxlength="60" autocomplete="off">
+  <input id="name" placeholder="Wofür? (optional)" maxlength="60" autocomplete="off">
   <label><span id="datelabel">Datum</span><input id="date" type="date"></label>
   <label id="endwrap" hidden>Bis (optional)<input id="end" type="date"></label>
   <button class="primary" id="save" disabled>Lädt …</button>
@@ -358,11 +367,13 @@ let items=[],view='month',anchor=new Date(),type='once',editing=null,col=null,ar
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 let opened=null;
 const ICON={edit:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',del:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+/* ohne Namen steht der Kreis in der Liste */
+const title=i=>i.name||catName(conf().cats.length===1?conf().cats[0].id:i.cat)||'Ausgabe';
 function row(it,dateText,actions,list){
   const r=el('div','row sw'),f=el('div','front'),a=conf().cats;
   const c=a.find(x=>x.id===(a.length===1?a[0].id:it.cat)),color=c?PAL[c.c%PAL.length]:'#a1a1a8';
-  const av=el('span','av',[...it.name.trim()][0]?.toUpperCase()||'?');av.style.color=color;av.style.background=color+'26';
-  const w=el('div','what');w.append(el('b','',it.name));
+  const av=el('span','av',[...title(it).trim()][0]?.toUpperCase()||'?');av.style.color=color;av.style.background=color+'26';
+  const w=el('div','what');w.append(el('b','',title(it)));
   const meta=[a.length>1?catName(it.cat):'',dateText].filter(Boolean).join(' · ');if(meta)w.append(el('span','meta',meta));
   f.append(av,w,el('span','amt',eur(it.cents)));r.append(f);
   if(!actions)return r;
@@ -404,9 +415,11 @@ function render(){
   $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
   $('split').textContent='Einmalig '+eur(total('once'))+' · Monatlich '+eur(total('monthly'));
   $('list').replaceChildren(...booked.map(x=>row(x.it,de(x.d)+(x.it.type==='monthly'?' · monatlich':''),x.it.type==='once','l')));
+  $('nlist').textContent=booked.length;
   if(!booked.length)$('list').append(el('div','meta','Keine Ausgaben.'));
   const fx=items.filter(i=>i.type==='monthly').sort((a,b)=>b.cents-a.cents);
   $('fixed').replaceChildren(...fx.map(i=>row(i,'ab '+de(i.date)+(i.end?' bis '+de(i.end):''),true,'f')));
+  $('nfixed').textContent=fx.length;
   if(!fx.length)$('fixed').append(el('div','meta','Noch keine.'));
 }
 function setType(t){
@@ -461,7 +474,7 @@ $('form').onsubmit=async ev=>{
   ev.preventDefault();if(!col)return;
   const name=$('name').value.trim(),c=cents($('amount').value),date=$('date').value,end=type==='monthly'?$('end').value:'';
   const a=conf().cats,picked=a.length===1?cat||a[0].id:a.some(x=>x.id===cat)?cat:'';
-  const err=!picked?'Bitte eine Kategorie wählen.':!name?'Bitte eintragen, wofür.':!(c>0)?'Bitte einen Betrag wie 12,50 eingeben.':!date?'Bitte ein Datum wählen.':end&&end<date?'Das Ende liegt vor dem Start.':'';
+  const err=!picked?'Bitte eine Kategorie wählen.':!(c>0)?'Bitte einen Betrag wie 12,50 eingeben.':!date?'Bitte ein Datum wählen.':end&&end<date?'Das Ende liegt vor dem Start.':'';
   $('msg').textContent=err;if(err)return;
   $('save').disabled=true;
   const data={name,cents:c,type,date,end,cat:picked};
@@ -486,7 +499,7 @@ function stats(){
   const u=ms.filter(m=>m.used);
   $('avg').textContent=u.length?'Durchschnitt pro Monat: '+eur(Math.round(u.reduce((s,m)=>s+m.c,0)/u.length)):'';
   const start=new Date(now.getFullYear(),now.getMonth()-count+1,1),end=range('month',now)[1],sums=new Map();
-  for(const i of items){const c=hits(i,start,end).length*i.cents;if(c){const k=i.name.toLowerCase(),o=sums.get(k)||{name:i.name,c:0};o.c+=c;sums.set(k,o)}}
+  for(const i of items){const c=hits(i,start,end).length*i.cents;if(c){const k=title(i).toLowerCase(),o=sums.get(k)||{name:title(i),c:0};o.c+=c;sums.set(k,o)}}
   const all=[...sums.values()].sort((a,b)=>b.c-a.c);
   $('year').textContent=eur(all.reduce((s,x)=>s+x.c,0));
   $('topitems').replaceChildren(...all.slice(0,5).map(x=>row({name:x.name,cents:x.c},'')));
