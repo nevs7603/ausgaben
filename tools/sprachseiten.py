@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Erzeugt aus index.html je Sprache eine Seite mit fest eingetragenem App-Namen (en.html, ru.html).
 iOS übernimmt den Namen beim Hinzufügen zum Home-Bildschirm nur so zuverlässig.
-Nach jeder Änderung an design-b/index.html oder design-r/index.html ausführen."""
+Wird von bauen.py aufgerufen."""
 import pathlib,re
 root=pathlib.Path(__file__).resolve().parent.parent
 NAME={'en':'Expenses','ru':'Расходы'}
