@@ -210,6 +210,11 @@ button{-webkit-tap-highlight-color:transparent}
 .sw .front,.sw.shown .front{transform:translateX(calc(-1*var(--o,0px)));transition:padding .25s,transform .4s cubic-bezier(.22,1.2,.36,1)}
 .sw .acts{transform:translateX(calc(-.5*var(--o,0px)));transition:opacity .2s,transform .4s cubic-bezier(.22,1.2,.36,1)}
 .sw.drag .front,.sw.drag .acts{transition:none}
+
+#add.closing::backdrop{animation:fadeout .32s ease-out forwards}
+@keyframes fadeout{to{opacity:0}}
+/* Wisch-Knöpfe Stil C: Regler und Kreuz, dezent getönt */
+.sw .acts button{background:#4c9dff2e;color:#6cb0ff}.sw .acts .rm{background:#ff5a5f2e;color:#ff7a7f}
 </style>
 </head>
 <body>
@@ -352,7 +357,7 @@ function budgets(){
 let items=[],view='month',anchor=new Date(),type='once',editing=null,col=null,armed=null,loaded=false;
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 let opened=null;
-const ICON={edit:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>`,del:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>`};
+const ICON={edit:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',del:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
 function row(it,dateText,actions,list){
   const r=el('div','row sw'),f=el('div','front'),a=conf().cats;
   const c=a.find(x=>x.id===(a.length===1?a[0].id:it.cat)),color=c?PAL[c.c%PAL.length]:'#a1a1a8';
@@ -417,21 +422,30 @@ function openSheet(){
 }
 function fit(){$('amount').style.width=Math.max(1,$('amount').value.replace(/[.,]/g,'').length+.55*($('amount').value.match(/[.,]/g)||[]).length)+.15+'ch'}
 $('amount').oninput=fit;
+/* Blatt nach unten aus dem Bild gleiten lassen, dann erst schließen */
+function closeSheet(){
+  const d=$('add');if(!d.open||d.classList.contains('closing'))return;
+  const from=getComputedStyle(d).transform;
+  if(d.contains(document.activeElement))document.activeElement.blur();
+  d.classList.add('closing');
+  const a=d.animate([{transform:from},{transform:'translateY(100%)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:320,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  a.onfinish=()=>{d.close();d.classList.remove('closing');d.style.transform=d.style.transition='';a.cancel()};
+}
 /* Blatt am Griff (oder an freier Fläche) nach unten ziehen zum Schließen */
 {const d=$('add');let y0=null,dy=0,t0=0;
 d.addEventListener('touchstart',e=>{y0=null;
   if(e.touches.length!==1||d.scrollTop>0||e.target.closest('input,button,label'))return;
-  if(e.touches[0].clientY<d.getBoundingClientRect().top)return; /* Hintergrund: normaler Tipp */
+  if(e.touches[0].clientY<d.getBoundingClientRect().top){e.preventDefault();closeSheet();return} /* Tipp auf den Hintergrund */
   e.preventDefault(); /* Fokus bleibt im Feld: Tastatur und Cursor bleiben beim Ziehen */
   y0=e.touches[0].clientY;dy=0;t0=e.timeStamp;d.style.transition='none'},{passive:false});
 d.addEventListener('mousedown',e=>{if(!e.target.closest('input,button,label'))e.preventDefault()});
 d.addEventListener('touchmove',e=>{if(y0==null)return;e.preventDefault();dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform='translateY('+dy+'px)'},{passive:false});
 const end=e=>{if(y0==null)return;y0=null;d.style.transition='transform .2s ease-out';
-  if(e.type==='touchend'&&(dy>100||(dy>30&&e.timeStamp-t0<250))){if(d.contains(document.activeElement))document.activeElement.blur();d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transform=d.style.transition=''},200)}
+  if(e.type==='touchend'&&(dy>100||(dy>30&&e.timeStamp-t0<250)))closeSheet()
   else d.style.transform=''};
 d.addEventListener('touchend',end);d.addEventListener('touchcancel',end);
 /* Tippen auf den abgedunkelten Bereich darüber schließt auch */
-d.addEventListener('click',e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)d.close()})}
+d.addEventListener('click',e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)closeSheet()})}
 function reset(){
   editing=null;setCat('');$('name').value='';$('amount').value='';$('end').value='';$('date').value=iso(new Date());fit();
   if(col)$('save').textContent='Hinzufügen';
