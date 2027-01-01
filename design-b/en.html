@@ -547,7 +547,7 @@ function render(){
   $('nlist').textContent=once.length;
   if(!once.length)$('list').append(el('div','meta',t('Keine Ausgaben.')));
   const fx=items.filter(i=>i.type==='monthly').sort((a,b)=>b.cents-a.cents);
-  $('fixed').replaceChildren(...fx.map(i=>row(i,(lang==='en'?'from ':'ab ')+de(i.date)+(i.end?(lang==='en'?' to ':' bis ')+de(i.end):''),true,'f')));
+  $('fixed').replaceChildren(...fx.map(i=>row(i,(lang==='en'?'from ':'ab ')+de(i.date)+(i.end?(lang==='en'?' to ':' bis ')+de(i.end):''),true,'f',t('monatlich'))));
   $('nfixed').textContent=fx.length;
   if(!fx.length)$('fixed').append(el('div','meta',t('Noch keine.')));
 }
