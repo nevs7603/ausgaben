@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+/* Jede Sprache hat eine eigene Seite mit festem App-Namen; im Browser zur passenden Seite wechseln */
+var PAGELANG='en';
+(function(){
+  if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)return;
+  const ok=['de','en'],sys=(navigator.language||'de').slice(0,2);
+  let l;try{l=localStorage.getItem('ausgabenB.lang')}catch(x){}
+  if(!ok.includes(l))l=new URLSearchParams(location.search).get('lang');
+  if(!ok.includes(l))l=PAGELANG!=='de'?PAGELANG:ok.includes(sys)?sys:'en';
+  if(l!==PAGELANG)location.replace((l==='de'?'./':l+'.html')+'?lang='+l);
+})();
+</script>
+<title>Expenses</title>
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<link rel="manifest" href="manifest.en.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1b31">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#111;--mut:#6b6b73;--line:#e3e3e8;--acc:#0a66d8;--bad:#c62828}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--mut:#9a9aa2;--line:#303034;--acc:#4c9dff;--bad:#ff6b63}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:16px;max-width:520px;margin-inline:auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{border:0;background:none;min-height:44px;cursor:pointer}
+button:disabled{opacity:.4}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:2px}
+.seg button{flex:1;border-radius:8px;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--card);font-weight:600}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.nav button{color:var(--acc);min-width:44px;font-size:24px}
+#sum{font-size:40px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.sub{color:var(--mut);font-size:13px;text-align:center}
+input{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;margin-top:8px;-webkit-appearance:none;appearance:none}
+label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
+label input{margin-top:2px;color:var(--fg)}
+.primary{width:100%;background:var(--acc);color:#fff;border-radius:10px;font-weight:600;margin-top:10px}
+.link{color:var(--acc);padding:0 8px}
+.del{color:var(--bad);padding:0 8px}
+h2{font-size:15px;margin:0 0 4px}
+.row{border-top:1px solid var(--line);padding:8px 0}
+.top{display:flex;justify-content:space-between;gap:10px}
+.top span:first-child{overflow-wrap:anywhere}
+.amt{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.meta{font-size:13px;color:var(--mut)}
+.actions{display:flex;justify-content:flex-end}
+#msg{color:var(--bad);font-size:14px;margin-top:6px}
+.open{width:100%;color:var(--acc);font-weight:600}
+dialog{width:100%;height:100%;max-width:520px;max-height:100%;border:0;padding:16px;background:var(--bg);color:var(--fg)}
+.head{display:flex;justify-content:space-between;align-items:center}
+.bar{display:grid;grid-template-columns:56px 1fr 92px;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.bar i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.track{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0}
+.track i{display:block;height:100%;background:var(--acc)}
+.over .track i{background:var(--bad)}.over .meta{color:var(--bad);font-weight:600}
+#cat{margin-top:8px}
+.two{display:flex;gap:8px}.two button{flex:1;color:var(--acc)}
+
+:root{color-scheme:dark;--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--mut:#a1a1a8;--line:#303034;--acc:#4c9dff;--bad:#ff8a80}
+body{padding:calc(16px + env(safe-area-inset-top)) 18px calc(96px + env(safe-area-inset-bottom))}
+.card{border-radius:20px}
+h1{margin:0 0 10px;font-size:34px;text-transform:capitalize}
+.seg button[aria-pressed=true]{background:#48484e}
+#period{text-transform:none}
+.ring{position:relative;width:250px;height:250px;margin:6px auto 4px}
+.ring svg{transform:rotate(-90deg)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#sum{font-size:22px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border-radius:16px;padding:10px;text-align:left;line-height:1.3}
+.tile b{display:block;font-size:17px;white-space:nowrap}
+.tile small{display:block;font-size:12px;color:var(--mut)}
+.tile.over small{color:var(--bad);font-weight:600}
+.primary{background:var(--fg);color:#000;border-radius:26px}
+.bottom{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:auto;display:flex;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 35%)}
+.bottom button{height:52px;border-radius:26px;font-weight:600}
+#plus{flex:1;background:var(--fg);color:#000}
+#openstats{width:130px;background:var(--card);color:var(--fg)}
+#add,#limdlg{height:auto;max-height:92%;border-radius:24px;margin:auto auto 0;width:100%}
+dialog::backdrop{background:#000c}
+#add .card,#limdlg .card{margin:0}
+#top{color:var(--bad)}
+#cat{flex-wrap:wrap}#cat button{flex:1 0 30%;overflow-wrap:anywhere}
+#limdlg{overflow-y:auto;max-height:88%}
+#limdlg .head{position:sticky;top:0;background:var(--card);z-index:1}
+#intro{width:100%;height:100%;max-height:100%;padding:calc(20px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));background:#000}
+#intro[open]{display:flex;flex-direction:column}
+#skip{align-self:flex-end;color:var(--mut);min-height:44px;flex:none}
+#view{flex:1;min-height:0;margin:0 -24px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#view::-webkit-scrollbar{display:none}
+#track{display:flex;height:100%}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0;overflow-y:auto;overflow-x:hidden;text-align:center;padding:8px 24px 0}
+.slide h1{font-size:28px;line-height:1.15;text-transform:none;margin:22px 0 10px}
+.slide p{color:#c7c7cc;margin:0 0 6px}
+.slide .card{text-align:left;margin:10px 0 0;color:#c7c7cc;font-size:15px}.slide .card b{display:block;font-size:18px}
+.slide svg{max-width:100%}
+.mock{background:#232329;border-radius:28px;padding:10px 16px 16px;text-align:center}
+.mock .amount{font-size:34px;font-weight:700;margin:2px 0 8px}
+.mock .chips{display:flex;justify-content:center;gap:8px}.mock .chips span{padding:8px 16px;border-radius:20px;background:#ffffff10;font-weight:600}.mock .chips span.on{background:#4c9dff;color:#000}
+.mock .pills{display:flex;background:#0006;border-radius:22px;padding:4px;margin-top:10px}.mock .pills span{flex:1;padding:7px;border-radius:18px;font-weight:600}.mock .pills span.on{background:#fff;color:#000}
+.mock .field{background:#ffffff10;border-radius:16px;padding:11px 14px;margin-top:8px;text-align:left}
+.mock .save{background:var(--fg);color:#000;border-radius:24px;padding:11px;margin-top:10px;font-weight:600}
+.webapp{background:var(--card);border-radius:24px;padding:10px;text-align:left}
+.wh{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 10px;color:#8e8e93}.wh i{font-style:normal;background:var(--acc);color:#fff;border-radius:18px;padding:7px 14px;font-weight:600}
+.wrow{display:flex;align-items:center;gap:12px;background:#ffffff0d;border-radius:16px;padding:12px;margin-top:8px}.wrow img{width:38px;height:38px;border-radius:9px}
+.wrow.hl{justify-content:space-between;box-shadow:0 0 0 3px var(--acc);font-weight:600}
+.switch{width:52px;height:32px;border-radius:16px;background:#34c759;position:relative;flex:none}.switch::after{content:"";position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:14px;background:#fff}
+#backup{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#dots{display:flex;justify-content:center;gap:6px;margin:12px 0}
+#dots i{width:8px;height:8px;border-radius:4px;background:#48484e;transition:width .25s,background-color .25s}#dots i.on{width:22px;background:var(--fg)}
+#next2{flex:none;height:54px;border-radius:27px;background:var(--fg);color:#000;font-weight:600;width:100%}
+#stats{padding:calc(28px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
+
+#range{margin-bottom:12px}#range button{min-height:44px}
+fieldset{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:4px 0 0;min-width:0}legend{font-weight:600;padding:0 6px 0 0}
+
+body{background:radial-gradient(520px 400px at 50% 200px,#14294a,transparent 75%) no-repeat #000}
+.glass,.tile{background:linear-gradient(180deg,#ffffff1c,#ffffff0d);border:1px solid #ffffff1f;box-shadow:inset 0 1px 0 #ffffff26,0 8px 24px #0008}
+.top1{display:flex;justify-content:space-between;align-items:center}.top1 h1{margin:0}
+.round{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;flex:none;padding:0;color:var(--fg)}
+.nav{width:250px;margin:14px auto 10px;border-radius:24px;padding:0 4px}.nav button{color:var(--fg);display:flex;align-items:center;justify-content:center}
+#period{font-weight:600}
+.tiles{margin:16px 0 14px}.tile{border-radius:22px;padding:12px}.tile b{font-size:20px;margin:2px 0}
+.tile .bart{display:block;height:5px;border-radius:3px;background:#ffffff1a;margin-top:8px}.tile .bart i{display:block;height:5px;border-radius:3px}
+.card{border-radius:26px}
+.sw{position:relative;overflow:hidden;border-radius:18px}
+.sw .front{display:flex;align-items:center;gap:12px;padding:10px 0;position:relative;z-index:1;touch-action:pan-y;transition:transform .2s,padding .2s}
+.sw.swipe .front{cursor:pointer;user-select:none;-webkit-user-select:none}
+.sw.shown .front{padding-left:8px;padding-right:116px;gap:8px;background:#ffffff0d;border-radius:18px}
+.acts{position:absolute;right:0;top:0;bottom:0;display:none;align-items:center;gap:10px}.sw.shown .acts,.sw.drag .acts{display:flex}
+.acts button{width:52px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;background:var(--acc);color:#fff;font-size:13px;font-weight:700;padding:0}
+.acts .rm{background:#ff5a5f}
+.av{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700;font-size:18px}
+.what{flex:1;min-width:0;overflow-wrap:anywhere}.what b{display:block;font-weight:600}
+h2.sec{color:var(--mut);margin:0 4px 6px}
+.soft{display:flex;align-items:center;justify-content:center;background:#ffffff12;border-radius:22px;color:var(--fg);font-weight:600;padding:0 16px}
+.two button{color:var(--fg);background:#ffffff12;border-radius:22px;font-weight:600}.two{margin-top:10px}
+#limdlg .del{background:#ff5a5f22;border-radius:22px;padding:0 16px;margin-top:10px}
+#cancel{color:var(--mut)}
+.bottom{z-index:5;background:#17171bf7;border-top:1px solid #ffffff14;justify-content:space-around;align-items:center;gap:0;padding:6px 18px calc(6px + env(safe-area-inset-bottom))}
+.bottom button{height:52px;border-radius:16px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:90px;color:var(--mut);background:none}
+.bottom #home{color:var(--fg)}
+.bottom #plus{flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);color:#fff;margin-top:-34px;box-shadow:0 8px 24px #4c9dff66}
+#add{border-radius:34px 34px 0 0;background:#232329;padding:10px 18px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
+#add .card{background:none;padding:0}
+.grab{width:40px;height:5px;border-radius:3px;background:#ffffff40;margin:0 auto 8px}
+#add #amount{background:none;border:0;text-align:center;font-size:48px;font-weight:700;height:76px;margin:0}
+#add input:not(#amount){background:#ffffff10;border:0;border-radius:18px;padding:12px 16px;min-height:52px}
+#add .seg{background:#0006;border-radius:24px;padding:4px;margin-top:10px}#add .seg button{border-radius:20px;min-height:40px;font-weight:600}
+#add .seg button[aria-pressed=true]{background:#fff;color:#000}
+#add #cat{background:none;padding:0;gap:8px;justify-content:center;margin:0}
+#add #cat button{flex:0 1 auto;background:#ffffff10;padding:0 18px;border-radius:22px;min-height:44px}
+#add #cat button[aria-pressed=true]{background:var(--c);color:#000}
+#add .primary{min-height:54px;border-radius:27px;margin-top:14px}
+#range{border-radius:24px;padding:4px}#range button{border-radius:20px}
+
+.sw{border-radius:0}.sw:first-child{border-top:0}
+.bottom #openstats{width:90px;background:none;color:var(--mut)}
+#add #amount:focus{outline:none}
+
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#reset{width:100%;margin-top:18px;min-height:48px;border-radius:24px;background:#ff5a5f22;color:var(--bad);font-weight:600}
+#confirm,#series{width:calc(100% - 48px);max-width:340px;height:fit-content;border-radius:28px;background:#232329;padding:22px;margin:auto;text-align:center}
+#confirm h2,#series h2{font-size:20px;margin-bottom:8px}#confirm p,#series p{color:#c7c7cc;margin:0 0 16px}
+#confirm button,#series button{width:100%;min-height:50px;border-radius:25px;font-weight:600;margin-top:8px;background:#ffffff14}
+#confirm #yes,#series #syes{background:#ff5a5f;color:#fff}
+
+.sw .what{overflow:hidden}.sw .what b,.sw .what .meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw .av,.sw .amt{flex:none}
+.sw .acts{z-index:2;gap:8px}
+.sw .acts button{touch-action:manipulation}
+
+.slide .hint{font-size:14px;color:var(--mut);margin-top:10px}.slide p svg{vertical-align:-4px;color:var(--acc)}
+.toolbar{display:flex;justify-content:space-around;align-items:center;background:var(--card);border-radius:34px;padding:10px 6px;margin-top:40px;color:#8e8e93}
+.toolbar span{width:52px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center}
+.toolbar .hl{background:var(--acc);color:#fff;box-shadow:0 0 0 8px #4c9dff40}
+.sheet{background:var(--card);border-radius:24px;padding:8px;margin-top:20px;text-align:left}
+.sheet div{display:flex;align-items:center;gap:12px;padding:13px 14px;color:#8e8e93}
+.sheet .hl{background:var(--acc);color:#fff;font-weight:600;border-radius:16px;box-shadow:0 0 0 5px #4c9dff40}
+#intro,#view,#intro .slide{touch-action:pan-x pan-y}
+
+#add{height:fit-content}
+#add .grab{margin:-10px -18px 0;width:auto;height:34px;border-radius:0;background:linear-gradient(#ffffff59,#ffffff59) center/40px 5px no-repeat;touch-action:none}
+.amountrow{display:flex;justify-content:center;align-items:center;gap:8px;font-size:48px;font-weight:700;margin-bottom:8px}
+#add #amount{width:1.4ch;min-width:0;max-width:80%;padding:0;text-align:right;height:64px}
+#add #cancel{display:none}
+#add label{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffffff10;border-radius:18px;padding:0 4px 0 16px;margin-top:8px;font-size:16px;color:var(--mut)}
+#add label input:not(#amount){width:auto;flex:none;background:none;margin:0;text-align:right}
+#add input::-webkit-date-and-time-value{text-align:right}
+button{-webkit-tap-highlight-color:transparent}
+
+/* --p: 0 = zu, 1 = offen; folgt beim Wischen dem Finger, die Zeile bleibt dort stehen */
+.sw{--p:0}.sw.shown{--p:1}
+.sw .front,.sw.shown .front{gap:0;transform:none;padding-left:calc(8px*var(--p));padding-right:calc(122px*var(--p));transition:padding .2s}
+.sw .av{width:calc(42px*(1 - var(--p)));margin-right:calc(12px*(1 - var(--p)));opacity:calc(1 - var(--p));overflow:hidden;transition:width .2s,margin .2s,opacity .2s}
+.sw .what{margin-right:12px}
+.sw .acts{opacity:var(--p);transition:opacity .2s}
+.sw.drag .front,.sw.drag .av,.sw.drag .acts{transition:none}
+
+/* eigener Cursor: der von iOS bleibt beim Bewegen des Blatts stehen */
+#add #amount{caret-color:transparent}
+#caret{flex:none;width:3px;height:52px;border-radius:2px;background:#4c9dff;margin:0 -3px 0 -8px;visibility:hidden}
+#amount:focus+#caret{visibility:visible;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#add[open]::backdrop{animation:fadein .4s ease-out}
+@keyframes fadein{from{opacity:0}}
+
+/* Dateiauswahl liegt unsichtbar direkt auf dem Knopf: der Finger trifft sie selbst (iOS) */
+.pick{position:relative;display:flex}#backup .two>*{flex:1 1 0;min-width:0}.pick button{width:100%}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;font-size:0}
+
+/* über die Endposition hinaus folgt die Zeile dem Finger (--o) und federt beim Loslassen zurück */
+.sw .front,.sw.shown .front{transform:translateX(calc(-1*var(--o,0px)));transition:padding .25s,transform .4s cubic-bezier(.22,1.2,.36,1)}
+.sw .acts{transform:translateX(calc(-.5*var(--o,0px)));transition:opacity .2s,transform .4s cubic-bezier(.22,1.2,.36,1)}
+.sw.drag .front,.sw.drag .acts{transition:none}
+
+#add.closing::backdrop{animation:fadeout .32s ease-out forwards}
+@keyframes fadeout{to{opacity:0}}
+/* Wisch-Knöpfe Stil C: Regler und Kreuz, dezent getönt */
+.sw .acts button{background:#4c9dff2e;color:#6cb0ff}.sw .acts .rm{background:#ff5a5f2e;color:#ff7a7f}
+
+/* Listen einklappbar, standardmäßig zu */
+.fold{margin-top:10px}
+.fold summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 18px;border-radius:26px;background:#ffffff0d;list-style:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary .sec{margin:0;flex:1}.fold summary span{color:var(--mut)}
+.fold summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.fold[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.fold[open] summary{margin-bottom:8px}
+
+/* iPhone-App: ist die Seite zu kurz zum Scrollen, sitzt die untere Leiste zu hoch (schwarzer Streifen darunter) */
+@media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
+
+.sw .what .line{display:flex;align-items:center;gap:8px;min-width:0}.sw .what .line b{min-width:0}
+.tag{flex:none;font-size:11px;font-weight:700;color:#c9a8ff;background:#b58cff2e;border-radius:8px;padding:1px 7px;overflow:hidden;white-space:nowrap;max-width:calc(90px*(1 - var(--p)));padding-inline:calc(7px*(1 - var(--p)));opacity:calc(1 - var(--p));transition:max-width .2s,opacity .2s,padding .2s}
+.sw.drag .tag{transition:none}
+
+/* Kategorie-Fenster */
+#catdlg{height:fit-content;max-height:92%;margin:auto auto 0;border-radius:34px 34px 0 0;background:#232329;padding:16px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+#catdlg.closing::backdrop{animation:fadeout .32s ease-out forwards}
+#catdlg[open]::backdrop{animation:fadein .4s ease-out}
+#catdlg.closing[open]::backdrop{animation:fadeout .32s ease-out forwards}
+.cathead{display:flex;justify-content:space-between;align-items:center;gap:12px}.cathead h2{margin:0;font-size:28px;overflow-wrap:anywhere}.cathead button{flex:none}
+.catwrap{position:relative;width:220px;margin:8px auto 0}.catwrap svg{display:block;width:100%}
+.catwrap div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.catwrap b{font-weight:700}.catwrap span{color:var(--mut);font-size:15px}
+#catleft{text-align:center;color:var(--mut);margin:8px 0 4px}#catleft.bad{color:var(--bad);font-weight:600}
+
+/* Einkommensbalken neben dem Kreis (nur mit eingetragenem Einkommen) */
+.hero{display:flex;justify-content:center;align-items:center;gap:14px;margin:6px 0 4px}
+.hero .ring{margin:0;flex:0 1 250px;width:auto;height:auto;aspect-ratio:1;min-width:0}.hero .ring svg{display:block;width:100%;height:100%}
+#income{flex:none;min-width:72px;display:flex;flex-direction:column;align-items:center}#income[hidden]{display:none}
+.track,.demo{position:relative;width:26px;height:200px;border-radius:13px;background:#ffffff14;overflow:hidden}
+.track i,.demo i{position:absolute;left:0;right:0;bottom:0}
+.track i{height:0;transition:height .5s,background-color .5s}
+.track.minus{background:#ff5a5f33;box-shadow:inset 0 0 0 2px #ff5a5f}
+#left{margin-top:8px;font-size:15px;white-space:nowrap}#income span{color:var(--mut);font-size:12px}
+.demo{margin:12px auto 0}.demo i{height:60%;background:#46d17a}
+.slide .card.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pay input{flex:1;min-width:0;background:none;border:0;padding:0;margin:0;text-align:right;font-size:22px;font-weight:700}.pay b{display:inline!important;font-size:22px!important}
+/* beim Runterziehen mischt iOS die Grundfarben von html und body: body darf deshalb keine eigene haben,
+   das Schwarz liegt als unterste Bildebene darüber */
+html{background:#0d1b31}
+body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-repeat,radial-gradient(520px 400px at 50% 200px,#14294a,transparent 75%) no-repeat,linear-gradient(#000,#000)}
+
+/* Einstellungen: Kacheln */
+#limdlg{height:92%;max-height:92%;overflow-y:auto;background:#000;border:1px solid #ffffff1a;border-radius:34px 34px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+#limdlg[open]{display:flex;flex-direction:column}#limdlg>*{flex:none}
+.sethead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.sethead h2{flex:1;margin:0;font-size:24px;min-width:0;overflow-wrap:anywhere}.sethead .round{flex:none}
+.paycard{display:block;text-align:center;padding:16px;border-radius:24px;background:linear-gradient(#14294a,#101626);color:var(--mut);font-size:14px}
+.paycard div{display:flex;justify-content:center;align-items:baseline;gap:8px;color:var(--fg);font-size:40px;font-weight:700}
+.paycard input{background:none;border:0;padding:0;margin:0;min-height:52px;font-size:40px;font-weight:700;text-align:right;width:2ch;max-width:75%}
+#limdlg h3{color:var(--mut);font-size:13px;font-weight:500;text-transform:uppercase;margin:18px 14px 8px}
+#circles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#circles button{background:var(--card);border-radius:20px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:148px;overflow-wrap:anywhere;line-height:1.3}
+#circles i{width:70px;height:70px;border-radius:35px;border:9px solid;margin-bottom:8px;flex:none}#circles small{color:var(--mut);font-size:14px}
+#circles .new{background:none;border:2px dashed #ffffff33;color:var(--mut);font-size:16px}#circles .new span{font-size:30px}
+#backup{margin:0;border:0;padding:0;gap:10px}#backup button{background:var(--card);border-radius:18px;min-height:52px;white-space:nowrap;font-size:15px;padding:0 6px}
+#limdlg #reset{margin-top:auto;border-radius:18px;min-height:52px}
+#limdlg #info{margin:6px 0 14px}
+#circ{width:calc(100% - 32px);max-width:380px;height:fit-content;margin:calc(40px + env(safe-area-inset-top)) auto auto;border-radius:28px;background:#232329;padding:18px}
+#circ label{display:block;color:var(--mut);font-size:14px;margin-top:10px}
+#circ .primary{width:100%;margin-top:14px;min-height:50px;border-radius:25px;font-weight:600}
+#circdel{width:100%;margin-top:10px;min-height:48px;border-radius:24px;background:#ff5a5f22;color:var(--bad);font-weight:600}
+#circnote{text-align:center;margin-top:8px}
+.flags{display:flex;justify-content:center;gap:14px}.flags button{padding:0 6px;display:flex;align-items:center;opacity:.4}.flags svg{width:39px;height:26px;border-radius:5px;display:block}
+.flags button[aria-pressed=true]{opacity:1}.flags button[aria-pressed=true] svg{box-shadow:0 0 0 2px #fff}
+#setflags{gap:4px;flex:none}#setflags svg{width:30px;height:20px}#intro .flags{flex:none;margin-top:8px}
+#backup>*{flex:1 1 0;min-width:0}
+@media(max-width:340px){#backup button{font-size:12.5px;padding:0 2px}.sethead h2{font-size:20px}#setflags svg{width:24px;height:16px}#setflags{gap:0}}
+</style>
+</head>
+<body>
+<div class="top1"><h1 id="month"></h1><button type="button" class="round glass" id="editlimits" aria-label="Kategorien und Grenzen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+<div class="nav glass"><button id="prev" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="period" style="font-size:16px"></button><button id="next" aria-label="Weiter"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="hero"><div class="ring"><svg id="rings" width="250" height="250" viewBox="0 0 250 250" fill="none" aria-hidden="true"></svg>
+<div class="center"><b id="sum">–</b><span class="sub">ausgegeben</span></div></div>
+<div id="income" hidden><div class="track"><i id="fill"></i></div><b id="left"></b><span>übrig</span></div></div>
+<div class="sub" id="split"></div><div class="sub" id="budgettitle" style="margin:6px 0" hidden></div>
+<div class="tiles" id="budgets"></div><div id="top" role="alert"></div>
+
+
+
+<details class="fold"><summary><h2 class="sec">Einmalige Buchungen</h2><span id="nlist"></span></summary><section class="card"><div id="list"></div></section></details>
+<details class="fold"><summary><h2 class="sec">Monatliche Buchungen</h2><span id="nfixed"></span></summary><section class="card"><div id="fixed"></div></section></details>
+<dialog id="add" aria-label="Ausgabe"><form class="card" id="form" novalidate>
+  <div class="grab"></div>
+  <div class="amountrow"><input id="amount" placeholder="0" aria-label="Betrag in €" inputmode="decimal" autocomplete="off"><i id="caret" aria-hidden="true"></i><span>€</span></div>
+  <div class="seg" id="cat"></div>
+  <div class="seg" id="type"><button type="button" data-t="once">Einmalig</button><button type="button" data-t="monthly">Monatlich</button></div>
+  <input id="name" placeholder="Wofür? (optional)" maxlength="60" autocomplete="off">
+  <label><span id="datelabel">Datum</span><input id="date" type="date"></label>
+  <label id="endwrap" hidden>Bis (optional)<input id="end" type="date"></label>
+  <button class="primary" id="save" disabled>Lädt …</button>
+  <button type="button" class="link" id="cancel" style="width:100%">Abbrechen</button>
+  <div id="msg" role="alert"></div>
+</form></dialog>
+<dialog id="limdlg" aria-label="Einstellungen"><div class="sethead"><h2>Einstellungen</h2><div class="flags" id="setflags"><button type="button" data-lang="de" aria-label="Deutsch"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#111" d="M0 0h30v7H0z"/><path fill="#d00" d="M0 6.6h30v6.8H0z"/><path fill="#fc0" d="M0 13.3h30V20H0z"/></svg></button><button type="button" data-lang="en" aria-label="English"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg></button></div><button type="button" class="round soft" id="closelim" aria-label="Schließen" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<label class="paycard"><span>Einkommen pro Monat</span><div><input id="incomeinput" inputmode="decimal" autocomplete="off" placeholder="0"><b>€</b></div><small>Optional · Tippen zum Ändern</small></label>
+<div id="lmsg" class="meta" role="alert"></div>
+<h3>Deine Kategorien</h3><div id="circles"></div>
+<h3>Sicherung</h3><div class="two" id="backup"><button type="button" id="export">↑ <span>Sichern</span></button><span class="pick"><button type="button" id="import" tabindex="-1" aria-hidden="true">↓ <span>Wiederherstellen</span></button><input type="file" id="file" accept=".json,application/json" aria-label="Wiederherstellen"></span></div>
+<div class="meta" id="info" role="status"></div><button type="button" id="reset">Alles zurücksetzen</button></dialog>
+<dialog id="circ" aria-labelledby="circtitle"><div class="sethead"><h2 id="circtitle"></h2><button type="button" class="round soft" id="circclose" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<label>Name<input id="circname" maxlength="16" autocomplete="off"></label>
+<label><span>Grenze pro Monat in € (optional)</span><input id="circlimit" inputmode="decimal" autocomplete="off"></label>
+<div class="meta" id="circmsg" role="alert"></div>
+<button type="button" class="primary" id="circdone" autofocus>Fertig</button>
+<button type="button" id="circdel">Kategorie löschen</button><div class="meta" id="circnote">Einträge gelöschter Kategorien bleiben erhalten.</div></dialog>
+<div class="bottom"><button type="button" id="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Übersicht</button><button type="button" id="plus" aria-label="Neue Ausgabe"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="openstats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Statistik</button></div>
+<dialog id="stats" aria-label="Statistik">
+<div class="head"><h2>Statistik</h2><button type="button" class="round glass" id="closestats" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="seg" id="range" aria-label="Zeitraum in Monaten"><button type="button" data-m="3">3 M</button><button type="button" data-m="6">6 M</button><button type="button" data-m="12">1 J</button><button type="button" data-m="24">2 J</button><button type="button" data-m="0">Alles</button></div>
+<section class="card"><h2 id="rangetitle"></h2><div id="months"></div><div class="meta" id="avg"></div></section>
+<section class="card"><h2>Summe im Zeitraum</h2><div id="year" style="font-size:28px;font-weight:700"></div></section>
+<section class="card"><h2>Größte Posten im Zeitraum</h2><div id="topitems"></div></section>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle">Wirklich alles zurücksetzen?</h2>
+<p>Alle Ausgaben, Kategorien und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+<button type="button" id="no" autofocus>Abbrechen</button><button type="button" id="yes">Ja, alles löschen</button></dialog>
+<dialog id="catdlg" aria-labelledby="catname">
+<div class="cathead"><h2 id="catname"></h2><button type="button" class="round glass" id="catclose" aria-label="Schließen" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="catwrap"><svg viewBox="0 0 250 250" fill="none" aria-hidden="true"><g id="catring" transform="rotate(-90 125 125)"></g></svg><div><b id="catsum"></b><span id="catof"></span></div></div>
+<div id="catleft"></div>
+<h2 class="sec">Buchungen</h2><section class="card"><div id="catlist"></div></section></dialog>
+<dialog id="series" aria-labelledby="stitle"><h2 id="stitle">Monatliche Ausgabe löschen?</h2>
+<p>Sie wird in allen Monaten entfernt, auch in vergangenen.</p>
+<button type="button" id="sno" autofocus>Abbrechen</button><button type="button" id="syes">Ja, löschen</button></dialog>
+<dialog id="intro" aria-label="Einführung">
+<button type="button" id="skip">Überspringen</button>
+<div id="view"><div id="track">
+<section class="slide install" hidden><div class="toolbar"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="hl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v13c-4-1-7 0-9 2-2-2-5-3-9-2z M12 7v13"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/></svg></span></div>
+<h1>Als App<br>installieren</h1><p>Tippe unten auf <b>Teilen</b> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></p><p class="hint">Nicht da? Erst „…“ tippen.</p></section>
+<section class="slide install" hidden><div class="sheet"><div>Lesezeichen hinzufügen</div><div>Auf der Seite suchen</div><div class="hl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Zum Home-Bildschirm</div><div>Drucken</div></div>
+<h1>Zum Home-<br>Bildschirm</h1><p>Wähle <b>„Zum Home-Bildschirm“</b>.</p><p class="hint">Nicht da? „Mehr anzeigen“ tippen oder Link in Safari öffnen.</p></section>
+<section class="slide install" hidden><div class="webapp"><div class="wh"><span>✕</span><i>Hinzufügen</i></div><div class="wrow"><img src="icon.png" alt=""><span id="appname">Ausgaben</span></div><div class="wrow hl">Als Web-App öffnen<span class="switch"></span></div></div>
+<h1>Schalter an</h1><p><b>„Als Web-App öffnen“</b> muss an sein (grün). Dann <b>„Hinzufügen“</b>.</p><p class="hint">Danach die App über das neue Symbol öffnen.</p></section>
+<section class="slide"><svg width="220" height="220" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/><circle cx="115" cy="115" r="56" stroke="#1f3d2b"/><circle cx="115" cy="115" r="56" stroke="#5ee08c" pathLength="100" stroke-dasharray="45 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgaben<br>auf einen Blick</h1><p>Die Ringe zeigen, wie viel du diesen Monat wofür ausgegeben hast.</p></section>
+<section class="slide" hidden><svg width="180" height="180" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/></g></svg><h1>Deine Kategorien</h1><p>Teile auf, wie du willst, z. B.:</p>
+<div class="card"><b style="color:#4c9dff">Allgemein</b>Essen, Miete, Versicherung</div><div class="card"><b style="color:#ff9a4d">Spaß</b>Kino, Essengehen, Hobbys</div>
+<p style="font-size:15px;margin-top:12px">Kategorien hinzufügen oder löschen.</p></section>
+<section class="slide" hidden><div class="mock"><div class="grab"></div><div class="amount">650 €</div><div class="chips"><span class="on">Allgemein</span><span>Spaß</span></div><div class="pills"><span>Einmalig</span><span class="on">Monatlich</span></div><div class="field">Miete</div><div class="save">Hinzufügen</div></div>
+<h1>Schnell eingetragen</h1></section>
+<section class="slide" hidden><div class="demo"><i></i></div>
+<h1>Dein Einkommen</h1><p>Sieh, was vom Monat übrig bleibt.</p><label class="card pay">Pro Monat<input id="incomeslide" inputmode="decimal" autocomplete="off" placeholder="0"><b>€</b></label><p class="hint" id="incomehint">Optional</p></section>
+<section class="slide" hidden><svg width="130" height="170" viewBox="0 0 150 190" fill="none" stroke="#5ee08c" stroke-width="8" stroke-linecap="round" aria-hidden="true"><rect x="20" y="8" width="110" height="174" rx="24"/><rect x="50" y="90" width="50" height="40" rx="8"/><path d="M60 90V75a15 15 0 0 1 30 0v15"/></svg>
+<h1>Deine Daten<br>bleiben bei dir</h1><p>Nur auf deinem Handy gespeichert. Ohne Konto.</p><div class="card"><b style="color:#5ee08c">Tipp</b>Ab und zu „Sichern“, z. B. vor einem Handywechsel.</div></section>
+</div></div>
+<div class="flags" id="flags"><button type="button" data-lang="de" aria-label="Deutsch"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#111" d="M0 0h30v7H0z"/><path fill="#d00" d="M0 6.6h30v6.8H0z"/><path fill="#fc0" d="M0 13.3h30V20H0z"/></svg></button><button type="button" data-lang="en" aria-label="English"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg></button></div>
+<div id="dots"></div><button type="button" id="next2" autofocus>Los geht’s</button>
+</dialog>
+<script>
+const $=i=>document.getElementById(i);
+/* Sprache: gespeicherte Wahl, sonst die des Handys. Deutsch ist die Vorlage, EN die Übersetzung. */
+const LANGKEY='ausgabenB.lang';
+let lang=(()=>{try{const v=localStorage.getItem(LANGKEY);if(v==='de'||v==='en')return v}catch(x){}const q=new URLSearchParams(location.search).get('lang');if(q==='de'||q==='en')return q;if(PAGELANG!=='de')return PAGELANG;return(navigator.language||'de').startsWith('de')?'de':'en'})();
+const EN={"Kategorien und Grenzen": "Categories and limits", "ausgegeben": "spent", "übrig": "left", "Einmalige Buchungen": "One-off entries", "Monatliche Buchungen": "Monthly entries", "Einmalig": "One-off", "Monatlich": "Monthly", "Wofür? (optional)": "What for? (optional)", "Datum": "Date", "Bis (optional)": "Until (optional)", "Abbrechen": "Cancel", "Betrag in €": "Amount in €", "Ausgabe": "Expense", "Einstellungen": "Settings", "Schließen": "Close", "Einkommen pro Monat": "Monthly income", "Optional · Tippen zum Ändern": "Optional · Tap to change", "Deine Kategorien": "Your categories", "Sicherung": "Backup", "Sichern": "Back up", "Wiederherstellen": "Restore", "Alles zurücksetzen": "Reset everything", "Name": "Name", "Grenze pro Monat in € (optional)": "Monthly limit in € (optional)", "Fertig": "Done", "Kategorie löschen": "Delete category", "Einträge gelöschter Kategorien bleiben erhalten.": "Entries of deleted categories are kept.", "Übersicht": "Overview", "Statistik": "Statistics", "Neue Ausgabe": "New expense", "Zurück": "Back", "Weiter": "Next", "Zeitraum in Monaten": "Range in months", "1 J": "1 Y", "2 J": "2 Y", "Alles": "All", "Summe im Zeitraum": "Total in range", "Größte Posten im Zeitraum": "Biggest items in range", "Wirklich alles zurücksetzen?": "Really reset everything?", "Alle Ausgaben, Kategorien und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.": "All expenses, categories and limits on this device will be deleted. This cannot be undone.", "Ja, alles löschen": "Yes, delete all", "Buchungen": "Entries", "Monatliche Ausgabe löschen?": "Delete monthly expense?", "Sie wird in allen Monaten entfernt, auch in vergangenen.": "It will be removed from all months, including past ones.", "Ja, löschen": "Yes, delete", "Einführung": "Introduction", "Überspringen": "Skip", "Als App": "Install as", "installieren": "an app", "Tippe unten auf": "Tap", "Teilen": "Share", "Nicht da? Erst „…“ tippen.": "Not there? Tap “…” first.", "Lesezeichen hinzufügen": "Add Bookmark", "Auf der Seite suchen": "Find on Page", "Zum Home-Bildschirm": "Add to Home Screen", "Drucken": "Print", "Zum Home-": "Add to", "Bildschirm": "Home Screen", "Wähle": "Choose", "„Zum Home-Bildschirm“": "“Add to Home Screen”", "Nicht da? „Mehr anzeigen“ tippen oder Link in Safari öffnen.": "Not there? Tap “View More” or open the link in Safari.", "Hinzufügen": "Add", "Als Web-App öffnen": "Open as Web App", "Schalter an": "Switch on", "„Als Web-App öffnen“": "“Open as Web App”", "muss an sein (grün). Dann": "must be on (green). Then", "„Hinzufügen“": "“Add”", "Danach die App über das neue Symbol öffnen.": "Then open the app with the new icon.", "Deine Ausgaben": "Your spending", "auf einen Blick": "at a glance", "Die Ringe zeigen, wie viel du diesen Monat wofür ausgegeben hast.": "The rings show what you spent this month, and on what.", "Deine Kategorien": "Your categories", "Teile auf, wie du willst, z. B.:": "Split them as you like, e.g.:", "Allgemein": "General", "Essen, Miete, Versicherung": "Food, rent, insurance", "Spaß": "Fun", "Kino, Essengehen, Hobbys": "Cinema, eating out, hobbies", "Kategorien hinzufügen oder löschen.": "Add or delete categories.", "Miete": "Rent", "Schnell eingetragen": "Added in seconds", "Neue Ausgabe: „+“ unten.": "New expense: “+” below.", "Monatliche Kosten zählen automatisch mit.": "Monthly costs count automatically.", "Bearbeiten/Löschen: nach links wischen.": "Edit/delete: swipe left.", "Dein Einkommen": "Your income", "Sieh, was vom Monat übrig bleibt.": "See what is left of the month.", "Pro Monat": "Per month", "Deine Daten": "Your data", "bleiben bei dir": "stays with you", "Nur auf deinem Handy gespeichert. Ohne Konto.": "Stored only on your phone. No account.", "Tipp": "Tip", "Ab und zu „Sichern“, z. B. vor einem Handywechsel.": "Back up now and then, e.g. before switching phones.", "Bitte eine Kategorie wählen.": "Please choose a category.", "Bitte einen Betrag wie 12,50 eingeben.": "Please enter an amount like 12.50.", "Bitte ein Datum wählen.": "Please choose a date.", "Das Ende liegt vor dem Start.": "The end is before the start.", "Nicht gespeichert. Prüf die Verbindung und tippe erneut.": "Not saved. Please try again.", "Erste Abbuchung": "First payment", "Änderung speichern": "Save changes", "Speichern nicht verfügbar": "Saving unavailable", "Gespeicherte Daten sind nicht lesbar. Es wird nichts überschrieben.": "Saved data cannot be read. Nothing will be overwritten.", "Löschen fehlgeschlagen.": "Delete failed.", "Bearbeiten": "Edit", "Löschen": "Delete", "monatlich": "monthly", "Keine Ausgaben.": "No expenses.", "Noch keine.": "None yet.", "keine Grenze": "no limit", "Keine Grenze gesetzt": "No limit set", "Seit dem ersten Eintrag": "Since the first entry", "Letzter Monat": "Last month", "Diese Datei ist keine gültige Sicherung.": "This file is not a valid backup.", "Los geht’s": "Let’s go", "App starten": "Start app", "Optional": "Optional", "Bitte einen Betrag wie 2000 eingeben.": "Please enter an amount like 2000.", "Bitte einen Betrag wie 500 eingeben.": "Please enter an amount like 500.", "Wirklich löschen?": "Really delete?", "Neu": "New", "Kategorie": "Category"};
+const t=d=>lang==='en'&&EN[d]!=null?EN[d]:d;
+const loc=()=>lang==='en'?'en-GB':'de-DE';
+const fixedTexts=[];
+{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const k=n.nodeValue.trim();if(EN[k]!=null&&n.parentNode.tagName!=='SCRIPT'){const o=n.nodeValue;fixedTexts.push(()=>n.nodeValue=o.replace(k,()=>t(k)))}}
+for(const a of['aria-label','placeholder'])for(const e of document.querySelectorAll('['+a+']')){const k=e.getAttribute(a);if(EN[k]!=null)fixedTexts.push(()=>e.setAttribute(a,t(k)))}}
+function appName(){
+  const n=lang==='en'?'Expenses':'Ausgaben';document.title=n;$('appname').textContent=n;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content=n;
+  document.querySelector('link[rel="manifest"]').href=lang==='en'?'manifest.en.webmanifest':'manifest.webmanifest';
+}
+function translate(){appName();document.documentElement.lang=lang;for(const f of fixedTexts)f();for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',b.dataset.lang===lang)}
+translate();
+const tr=t; /* für Stellen, an denen t ein Datum oder Element ist */
+const eur=(c,min=2)=>(c/100).toLocaleString(loc(),{style:'currency',currency:'EUR',minimumFractionDigits:min});
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const de=s=>parse(s).toLocaleDateString(loc());
+function range(view,a){
+  if(view==='month')return[new Date(a.getFullYear(),a.getMonth(),1),new Date(a.getFullYear(),a.getMonth()+1,0)];
+  const s=new Date(a.getFullYear(),a.getMonth(),a.getDate()-(a.getDay()+6)%7);
+  return[s,new Date(s.getFullYear(),s.getMonth(),s.getDate()+6)];
+}
+/* alle Buchungen eines Eintrags im Zeitraum */
+function hits(it,from,to){
+  const f=iso(from),t=iso(to);
+  if(it.type==='once')return it.date>=f&&it.date<=t?[it.date]:[];
+  const out=[],day=parse(it.date).getDate();
+  for(let m=new Date(from.getFullYear(),from.getMonth(),1);m<=to;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+    const last=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+    const d=iso(new Date(m.getFullYear(),m.getMonth(),Math.min(day,last)));
+    if(d>=f&&d<=t&&d>=it.date&&(!it.end||d<=it.end))out.push(d);
+  }
+  return out;
+}
+function cents(s){
+  s=s.replace(/[€\s]/g,'');
+  if(lang==='en'&&/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s))s=s.replace(/,/g,'');
+  else if(lang==='en')s=s.replace(',','.');
+  else if(s.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'').replace(',','.');
+  return /^\d+(\.\d{1,2})?$/.test(s)?Math.round(Number(s)*100):NaN;
+}
+const PAL=['#4c9dff','#ff9a4d','#5ee08c','#c58bff','#ff7ab6','#ffd60a','#5ad8e6','#ff6b63'];
+const LEGACY=[{id:'invest',name:'Investments',c:0},{id:'fun',name:'Spaß',c:1},{id:'must',name:'Muss',c:2}];
+let cat='',limits={},cfg=null;
+/* ohne gespeicherte Einstellung: 1 Kreis; Daten aus der ersten App behalten ihre 3 Namen */
+function conf(){
+  if(cfg)return cfg;
+  const old=items.some(i=>i.cat==='fun'||i.cat==='must')||limits.fun!=null||limits.must!=null;
+  return{cats:old?LEGACY:[{id:'invest',name:'',c:0}]};
+}
+const defName=(k,n)=>n===1?t('Allgemein'):(lang==='en'?'Spending ':'Ausgaben ')+(k+1);
+const catName=id=>{const a=conf().cats,k=a.findIndex(x=>x.id===id);return k<0?'':a[k].name||defName(k,a.length)};
+/* bei nur einem Kreis zählt alles dazu */
+const slot=i=>{const a=conf().cats;return a.length===1?a[0].id:a.some(x=>x.id===i.cat)?i.cat:'none'};
+function setCat(c){cat=c;for(const b of $('cat').children)b.setAttribute('aria-pressed',b.dataset.c===c||conf().cats.length===1)}
+function drawCats(){
+  const a=conf().cats;
+  $('cat').replaceChildren(...a.map(x=>{const b=el('button','',catName(x.id));b.type='button';b.dataset.c=x.id;b.style.setProperty('--c',PAL[x.c%PAL.length]);return b}));
+  setCat(cat);
+}
+function circle(r,w,color,share){
+  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  for(const[k,v]of Object.entries({cx:125,cy:125,r,stroke:color,'stroke-width':w}))c.setAttribute(k,v);
+  if(share!=null){c.setAttribute('pathLength',100);c.setAttribute('stroke-dasharray',share+' 100');c.setAttribute('stroke-linecap','round')}
+  else c.setAttribute('opacity','0.25');
+  return c;
+}
+function budgets(){
+  const[f,t]=range('month',anchor),used={};
+  for(const i of items){const k=slot(i);used[k]=(used[k]||0)+hits(i,f,t).length*i.cents}
+  $('month').textContent=f.toLocaleDateString(loc(),{month:'long'});
+  $('budgettitle').textContent=(lang==='en'?'Categories and limits: ':'Kategorien und Grenzen: ')+f.toLocaleDateString(loc(),{month:'long',year:'numeric'});
+  drawCats();
+  const a=conf().cats,n=a.length,step=n>1?Math.min(20,52/(n-1)):0,w=n>1?Math.min(17,step*.85):17;
+  $('rings').replaceChildren();
+  $('budgets').style.gridTemplateColumns='repeat('+(n===4?2:Math.min(n,3))+',minmax(0,1fr))';
+  $('budgets').replaceChildren(...a.map((x,k)=>{
+    const u=used[x.id]||0,l=limits[x.id],over=l!=null&&u>l,b=el('button','tile'+(over?' over':'')),color=PAL[x.c%PAL.length];
+    const share=l==null?0:l?Math.min(100,u/l*100):u?100:0,r=115-k*step;
+    $('rings').append(circle(r,w,color));if(share)$('rings').append(circle(r,w,color,share));
+    const name=el('span','',catName(x.id));name.style.color=color;name.style.fontSize='13px';name.style.overflowWrap='anywhere';
+    b.type='button';b.onclick=()=>openCat(x.id);
+    b.append(name,el('b','',eur(u)),el('small','',l==null?tr('keine Grenze'):over?eur(u-l)+(lang==='en'?' over':' drüber'):(lang==='en'?'of ':'von ')+eur(l)));
+    if(l!=null){const t=el('span','bart'),f=el('i');f.style.width=share+'%';f.style.background=over?'var(--bad)':color;t.append(f);b.append(t)}
+    return b}));
+  if(used.none){const m=el('div','sub',(lang==='en'?'No category: ':'Ohne Kategorie: ')+eur(used.none));m.style.gridColumn='1/-1';$('budgets').append(m)}
+}
+let items=[],view='month',anchor=new Date(),type='once',editing=null,col=null,armed=null,loaded=false;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+let opened=null;
+const ICON={edit:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',del:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+/* ohne Namen steht der Kreis in der Liste */
+const title=i=>i.name||catName(conf().cats.length===1?conf().cats[0].id:i.cat)||t('Ausgabe');
+function row(it,dateText,actions,list,tag,noCat){
+  const r=el('div','row sw'),f=el('div','front'),a=conf().cats;
+  const c=a.find(x=>x.id===(a.length===1?a[0].id:it.cat)),color=c?PAL[c.c%PAL.length]:'#a1a1a8';
+  const av=el('span','av',[...title(it).trim()][0]?.toUpperCase()||'?');av.style.color=color;av.style.background=color+'26';
+  const w=el('div','what');const line=el('div','line');line.append(el('b','',title(it)));if(tag)line.append(el('span','tag',tag));w.append(line);
+  const meta=[a.length>1&&!noCat?catName(it.cat):'',dateText].filter(Boolean).join(' · ');if(meta)w.append(el('span','meta',meta));
+  f.append(av,w,el('span','amt',eur(it.cents)));r.append(f);
+  if(!actions)return r;
+  const key=list+it.id,acts=el('div','acts');r.classList.add('swipe');if(opened===key)r.classList.add('shown');
+  const e=el('button');e.type='button';e.innerHTML=ICON.edit;e.setAttribute('aria-label',t('Bearbeiten'));e.onclick=()=>{toggle(false);edit(it)};
+  const d=el('button','rm');d.type='button';d.setAttribute('aria-label',t('Löschen'));d.innerHTML=ICON.del;
+  const remove=async()=>{
+    opened=null;
+    try{await col.doc(it.id).delete();if(editing===it.id)reset()}catch(x){$('top').textContent=t('Löschen fehlgeschlagen.')}
+  };
+  /* an einer monatlichen Zeile hängt die ganze Serie: vorher fragen */
+  d.onclick=()=>{if(it.type!=='monthly')return remove();const q=$('series');$('syes').onclick=()=>{q.close();remove()};q.showModal()};
+  /* direkt beim Loslassen ausführen: nach dem Wischen kommt beim ersten Tippen oft kein click an */
+  for(const b of[e,d])b.addEventListener('touchend',v=>{v.preventDefault();b.click()});
+  acts.append(e,d);r.append(acts);
+  f.tabIndex=0;f.setAttribute('role','button');
+  const toggle=on=>{
+    for(const x of document.querySelectorAll('.sw.shown'))x.classList.remove('shown');
+    opened=on?key:null;r.classList.toggle('shown',on);r.classList.remove('drag');r.style.removeProperty('--p');r.style.removeProperty('--o');
+  };
+  let x0=null,y0=0,moved=false;
+  f.onpointerdown=v=>{x0=v.clientX;y0=v.clientY;moved=false};
+  f.onpointermove=v=>{if(x0==null)return;const dx=v.clientX-x0;
+    if(moved||(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(v.clientY-y0))){
+      if(!moved){moved=true;r.classList.add('drag');f.setPointerCapture(v.pointerId)}
+      const p=(r.classList.contains('shown')?1:0)-dx/112;r.style.setProperty('--p',Math.max(0,Math.min(1,p)));r.style.setProperty('--o',Math.max(0,p-1)*112+'px')}};
+  f.onpointerup=v=>{if(x0==null)return;const dx=v.clientX-x0;x0=null;
+    const open=r.classList.contains('shown');toggle(moved?(open?dx<40:dx<-50):!open)};
+  f.onpointercancel=()=>{x0=null;r.style.removeProperty('--p');r.style.removeProperty('--o');r.classList.remove('drag')};
+  f.onkeydown=v=>{if(v.key==='Enter')toggle(!r.classList.contains('shown'))};
+  return r;
+}
+/* grün bis 60 % verbraucht, fließend zu orange bei 80 %, fließend zu rot bei 100 % */
+function tone(used){
+  const S=[[0,[70,209,122]],[.6,[70,209,122]],[.8,[255,159,67]],[1,[255,90,95]]],u=Math.max(0,Math.min(1,used));
+  const k=S.findIndex((x,i)=>i&&u<=x[0]),[a,c]=S[k-1],[b,d]=S[k],t=(u-a)/(b-a);
+  return'rgb('+c.map((v,i)=>Math.round(v+(d[i]-v)*t))+')';
+}
+function drawIncome(spent){
+  $('income').hidden=!income;if(!income)return;
+  const left=income-spent,color=tone(spent/income),text=left%100?eur(left):(left/100).toLocaleString(loc(),{style:'currency',currency:'EUR',maximumFractionDigits:0,minimumFractionDigits:0});
+  document.querySelector('.track').classList.toggle('minus',left<0);
+  $('fill').style.height=Math.max(0,left/income*100)+'%';$('fill').style.backgroundColor=color;
+  $('left').textContent=text;$('left').style.color=color;$('left').style.fontSize=text.length>9?'13px':'15px';
+}
+function render(){
+  const[from,to]=range(view,anchor);
+  $('period').textContent=view==='month'?from.toLocaleDateString(loc(),{month:'long',year:'numeric'})
+    :from.toLocaleDateString(loc(),{day:'2-digit',month:'2-digit'})+' – '+to.toLocaleDateString(loc());
+  if(!loaded)return;
+  budgets();
+  if($('catdlg').open)drawCat();
+  const booked=items.flatMap(it=>hits(it,from,to).map(d=>({it,d}))).sort((a,b)=>b.d.localeCompare(a.d));
+  const total=t=>booked.filter(x=>x.it.type===t).reduce((s,x)=>s+x.it.cents,0);
+  $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
+  drawIncome(total('once')+total('monthly'));
+  $('split').textContent=tr('Einmalig')+' '+eur(total('once'))+' · '+tr('Monatlich')+' '+eur(total('monthly'));
+  const once=booked.filter(x=>x.it.type==='once');
+  $('list').replaceChildren(...once.map(x=>row(x.it,de(x.d),true,'l')));
+  $('nlist').textContent=once.length;
+  if(!once.length)$('list').append(el('div','meta',t('Keine Ausgaben.')));
+  const fx=items.filter(i=>i.type==='monthly').sort((a,b)=>b.cents-a.cents);
+  $('fixed').replaceChildren(...fx.map(i=>row(i,(lang==='en'?'from ':'ab ')+de(i.date)+(i.end?(lang==='en'?' to ':' bis ')+de(i.end):''),true,'f')));
+  $('nfixed').textContent=fx.length;
+  if(!fx.length)$('fixed').append(el('div','meta',t('Noch keine.')));
+}
+/* Fenster je Kategorie: Ring und Buchungen des gewählten Monats */
+let shownCat=null;
+function drawCat(){
+  const x=conf().cats.find(c=>c.id===shownCat);if(!x)return;
+  const[from,to]=range('month',anchor),color=PAL[x.c%PAL.length],l=limits[x.id];
+  const booked=items.filter(i=>slot(i)===x.id).flatMap(it=>hits(it,from,to).map(d=>({it,d}))).sort((a,b)=>b.d.localeCompare(a.d));
+  const u=booked.reduce((s,b)=>s+b.it.cents,0),over=l!=null&&u>l,share=l==null?0:l?Math.min(100,u/l*100):u?100:0;
+  $('catname').textContent=catName(x.id);$('catname').style.color=color;
+  $('catring').replaceChildren(circle(104,22,color));if(share)$('catring').append(circle(104,22,over?'var(--bad)':color,share));
+  $('catsum').textContent=eur(u);$('catsum').style.fontSize=$('catsum').textContent.length>11?'22px':'30px';
+  $('catof').textContent=l==null?t('ausgegeben'):(lang==='en'?'of ':'von ')+eur(l);
+  $('catleft').textContent=l==null?t('Keine Grenze gesetzt'):over?eur(u-l)+(lang==='en'?' over':' drüber'):lang==='en'?eur(l-u)+' left':'noch '+eur(l-u)+' übrig';
+  $('catleft').classList.toggle('bad',over);
+  $('catlist').replaceChildren(...booked.map(b=>row(b.it,de(b.d),true,'c',b.it.type==='monthly'?t('monatlich'):'',true)));
+  if(!booked.length)$('catlist').append(el('div','meta',t('Keine Ausgaben.')));
+}
+function openCat(id){
+  shownCat=id;opened=null;drawCat();const d=$('catdlg');d.showModal();d.scrollTop=0;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.32,.72,0,1)'});
+}
+function closeCat(){
+  const d=$('catdlg');if(!d.open||d.classList.contains('closing'))return;d.classList.add('closing');
+  const a=d.animate([{transform:'translateY(0)'},{transform:'translateY(100%)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:320,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  a.onfinish=()=>{d.close();d.classList.remove('closing');a.cancel();shownCat=null;opened=null;render()};
+}
+$('catclose').onclick=closeCat;
+$('catdlg').oncancel=e=>{e.preventDefault();closeCat()};
+$('catdlg').onclick=e=>{if(e.target===$('catdlg')&&e.clientY<$('catdlg').getBoundingClientRect().top)closeCat()};
+function setType(t){
+  type=t;
+  for(const b of $('type').children)b.setAttribute('aria-pressed',b.dataset.t===t);
+  $('endwrap').hidden=t!=='monthly';
+  $('datelabel').textContent=tr(t==='monthly'?'Erste Abbuchung':'Datum');
+}
+/* Öffnen: erst Fokus an der Endposition (damit iOS die Tastatur richtig ausrichtet), dann von unten hochgleiten */
+function openSheet(){
+  const d=$('add'),a=$('amount');d.showModal();a.focus();a.setSelectionRange(a.value.length,a.value.length);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.32,.72,0,1)'});
+}
+function fit(){$('amount').style.width=Math.max(1,$('amount').value.replace(/[.,]/g,'').length+.55*($('amount').value.match(/[.,]/g)||[]).length)+.15+'ch'}
+$('amount').oninput=fit;
+/* Blatt nach unten aus dem Bild gleiten lassen, dann erst schließen */
+function closeSheet(){
+  const d=$('add');if(!d.open||d.classList.contains('closing'))return;
+  const from=getComputedStyle(d).transform;
+  if(d.contains(document.activeElement))document.activeElement.blur();
+  d.classList.add('closing');
+  const a=d.animate([{transform:from},{transform:'translateY(100%)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:320,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  a.onfinish=()=>{d.close();d.classList.remove('closing');d.style.transform=d.style.transition='';a.cancel()};
+}
+/* Blatt am Griff (oder an freier Fläche) nach unten ziehen zum Schließen */
+{const d=$('add');let y0=null,dy=0,t0=0;
+d.addEventListener('touchstart',e=>{y0=null;
+  if(e.touches.length!==1||d.scrollTop>0||e.target.closest('input,button,label'))return;
+  if(e.touches[0].clientY<d.getBoundingClientRect().top){e.preventDefault();closeSheet();return} /* Tipp auf den Hintergrund */
+  e.preventDefault(); /* Fokus bleibt im Feld: Tastatur und Cursor bleiben beim Ziehen */
+  y0=e.touches[0].clientY;dy=0;t0=e.timeStamp;d.style.transition='none'},{passive:false});
+d.addEventListener('mousedown',e=>{if(!e.target.closest('input,button,label'))e.preventDefault()});
+d.addEventListener('touchmove',e=>{if(y0==null)return;e.preventDefault();dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform='translateY('+dy+'px)'},{passive:false});
+const end=e=>{if(y0==null)return;y0=null;d.style.transition='transform .2s ease-out';
+  if(e.type==='touchend'&&(dy>100||(dy>30&&e.timeStamp-t0<250)))closeSheet()
+  else d.style.transform=''};
+d.addEventListener('touchend',end);d.addEventListener('touchcancel',end);
+/* Tippen auf den abgedunkelten Bereich darüber schließt auch */
+d.addEventListener('click',e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)closeSheet()})}
+function reset(){
+  editing=null;setCat('');$('name').value='';$('amount').value='';$('end').value='';$('date').value=iso(new Date());fit();
+  if(col)$('save').textContent=t('Hinzufügen');
+}
+function edit(it){
+  editing=it.id;armed=null;setType(it.type);setCat(it.cat||'');
+  $('name').value=it.name;$('amount').value=money(it.cents);
+  $('date').value=it.date;$('end').value=it.end||'';fit();
+  $('save').textContent=tr('Änderung speichern');$('msg').textContent='';
+  openSheet();
+}
+$('form').onsubmit=async ev=>{
+  ev.preventDefault();if(!col)return;
+  const name=$('name').value.trim(),c=cents($('amount').value),date=$('date').value,end=type==='monthly'?$('end').value:'';
+  const a=conf().cats,picked=a.length===1?cat||a[0].id:a.some(x=>x.id===cat)?cat:'';
+  const err=!picked?t('Bitte eine Kategorie wählen.'):!(c>0)?t('Bitte einen Betrag wie 12,50 eingeben.'):!date?t('Bitte ein Datum wählen.'):end&&end<date?t('Das Ende liegt vor dem Start.'):'';
+  $('msg').textContent=err;if(err)return;
+  $('save').disabled=true;
+  const data={name,cents:c,type,date,end,cat:picked};
+  try{
+    const ref=editing?col.doc(editing):col.doc(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+    await ref.set(data);if(!editing)try{localStorage.setItem(CATLAST,picked)}catch(x){}reset();$('add').close();
+  }catch(x){$('msg').textContent=t('Nicht gespeichert. Prüf die Verbindung und tippe erneut.')}
+  $('save').disabled=false;
+};
+let span=6;
+function stats(){
+  const now=new Date(),first=items.map(i=>i.date).sort()[0];
+  let count=span;
+  if(!count){const f=first?parse(first):now;count=Math.max(1,(now.getFullYear()-f.getFullYear())*12+now.getMonth()-f.getMonth()+1)}
+  for(const b of $('range').children)b.setAttribute('aria-pressed',+b.dataset.m===span);
+  $('rangetitle').textContent=!span?t('Seit dem ersten Eintrag'):span===1?t('Letzter Monat'):lang==='en'?'Last '+span+' months':'Letzte '+span+' Monate';
+  const ms=Array.from({length:count},(_,k)=>count-1-k).map(n=>{const a=new Date(now.getFullYear(),now.getMonth()-n,1),[f,t]=range('month',a);
+    return{a,c:items.reduce((s,i)=>s+hits(i,f,t).length*i.cents,0),used:!!first&&iso(t)>=first}});
+  const max=Math.max(1,...ms.map(m=>m.c));
+  $('months').replaceChildren(...ms.map(m=>{const r=el('div','bar'),b=el('i');b.style.width=m.c/max*100+'%';
+    const w=el('div');w.append(b);r.append(el('span','',m.a.toLocaleDateString(loc(),{month:'short',year:'2-digit'})),w,el('span','',eur(m.c)));return r}));
+  const u=ms.filter(m=>m.used);
+  $('avg').textContent=u.length?(lang==='en'?'Average per month: ':'Durchschnitt pro Monat: ')+eur(Math.round(u.reduce((s,m)=>s+m.c,0)/u.length)):'';
+  const start=new Date(now.getFullYear(),now.getMonth()-count+1,1),end=range('month',now)[1],sums=new Map();
+  for(const i of items){const c=hits(i,start,end).length*i.cents;if(c){const k=title(i).toLowerCase(),o=sums.get(k)||{name:title(i),c:0};o.c+=c;sums.set(k,o)}}
+  const all=[...sums.values()].sort((a,b)=>b.c-a.c);
+  $('year').textContent=eur(all.reduce((s,x)=>s+x.c,0));
+  $('topitems').replaceChildren(...all.slice(0,5).map(x=>row({name:x.name,cents:x.c},'')));
+  if(!all.length)$('topitems').append(el('div','meta',t('Keine Ausgaben.')));
+}
+$('openstats').onclick=()=>{stats();$('stats').showModal();$('stats').scrollTop=0};
+$('range').onclick=e=>{if(e.target.dataset.m!=null){span=+e.target.dataset.m;stats()}};
+$('closestats').onclick=()=>$('stats').close();
+$('cat').onclick=e=>{if(e.target.dataset.c)setCat(e.target.dataset.c)};
+const money=v=>v!=null?(v/100).toFixed(2).replace('.',lang==='en'?'.':','):'';
+let circId=null,armedDel=false;
+const plain=c=>(c/100).toLocaleString(loc(),{maximumFractionDigits:2});
+const fitPay=()=>$('incomeinput').style.width=Math.max(1,($('incomeinput').value||'0').length)+.3+'ch';
+function drawSettings(){
+  const a=conf().cats;
+  if(document.activeElement!==$('incomeinput'))$('incomeinput').value=income?plain(income):'';
+  fitPay();
+  const add=el('button','new');add.type='button';add.append(el('span','','＋'),t('Neu'));add.onclick=addCircle;
+  $('circles').replaceChildren(...a.map((x,k)=>{const b=el('button'),i=el('i');b.type='button';i.style.borderColor=PAL[x.c%PAL.length];
+    b.append(i,el('b','',x.name||defName(k,a.length)),el('small','',limits[x.id]!=null?eur(limits[x.id],limits[x.id]%100?2:0):t('keine Grenze')));
+    b.onclick=()=>openCircle(x.id);return b}),add);
+}
+function openLimits(){if(!loaded)return;$('lmsg').textContent='';$('info').textContent='';drawSettings();$('limdlg').showModal();$('limdlg').scrollTop=0}
+const storeCats=cats=>{saveCfg({cats:cats.map(x=>({id:x.id,name:x.name,c:x.c}))});render()};
+function addCircle(){
+  const a=conf().cats,used=a.map(x=>x.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;
+  const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  storeCats([...a,{id,name:'',c:c%PAL.length}]);drawSettings();openCircle(id);
+}
+function drawCircHead(){
+  const a=conf().cats,k=a.findIndex(x=>x.id===circId);
+  $('circtitle').textContent=a[k].name||defName(k,a.length);$('circtitle').style.color=PAL[a[k].c%PAL.length];
+  $('circname').placeholder=defName(k,a.length);
+}
+function openCircle(id){
+  circId=id;armedDel=false;const x=conf().cats.find(c=>c.id===id);
+  $('circname').value=x.name;$('circlimit').value=limits[id]!=null?money(limits[id]):'';$('circmsg').textContent='';
+  $('circdel').textContent=t('Kategorie löschen');$('circdel').hidden=$('circnote').hidden=conf().cats.length<2;
+  drawCircHead();$('circ').showModal();
+}
+$('circname').oninput=()=>{storeCats(conf().cats.map(x=>x.id===circId?{...x,name:$('circname').value.trim()}:x));drawCircHead();drawSettings()};
+$('circlimit').oninput=()=>{
+  const v=$('circlimit').value.trim(),n={...limits};
+  if(v){const c=cents(v);if(!(c>=0)){$('circmsg').textContent=t('Bitte einen Betrag wie 500 eingeben.');return}n[circId]=c}else delete n[circId];
+  $('circmsg').textContent='';saveLimits(n);drawSettings();
+};
+$('circdel').onclick=()=>{
+  if(!armedDel){armedDel=true;$('circdel').textContent=t('Wirklich löschen?');return}
+  const n={...limits};delete n[circId];storeCats(conf().cats.filter(x=>x.id!==circId));saveLimits(n);$('circ').close();drawSettings();
+};
+$('circdone').onclick=$('circclose').onclick=()=>$('circ').close();
+$('incomeinput').onfocus=()=>{$('incomeinput').value=income?money(income).replace(/[.,]00$/,''):'';fitPay();setTimeout(()=>$('incomeinput').select(),0)};
+$('incomeinput').oninput=()=>{fitPay();const c=readIncome($('incomeinput').value);
+  $('lmsg').textContent=c>=0?'':t('Bitte einen Betrag wie 2000 eingeben.');if(c>=0)saveIncome(c)};
+$('incomeinput').onblur=()=>{$('incomeinput').value=income?plain(income):'';$('lmsg').textContent='';fitPay()};
+$('incomeinput').onkeydown=e=>{if(e.key==='Enter')$('incomeinput').blur()};
+$('editlimits').onclick=openLimits;
+$('home').onclick=()=>{anchor=new Date();render();scrollTo({top:0,behavior:'smooth'})};
+$('closelim').onclick=()=>$('limdlg').close();
+/* neue Ausgabe: Kategorie der letzten Buchung ist vorausgewählt, falls es sie noch gibt */
+$('plus').onclick=()=>{reset();const last=localStorage.getItem(CATLAST);if(conf().cats.some(x=>x.id===last))setCat(last);setType('once');$('msg').textContent='';openSheet()};
+$('add').onclose=()=>{reset();$('msg').textContent=''};
+$('type').onclick=e=>{if(e.target.dataset.t)setType(e.target.dataset.t)};
+function step(n){
+  anchor=view==='month'?new Date(anchor.getFullYear(),anchor.getMonth()+n,1):new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()+7*n);
+  render();
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('period').onclick=()=>{anchor=new Date();render()};
+$('cancel').onclick=()=>$('add').close();
+setType('once');reset();render();
+const KEY='ausgabenB.v1';
+const valid=i=>i&&typeof i.id==='string'&&typeof i.name==='string'&&Number.isInteger(i.cents)&&(i.type==='once'||i.type==='monthly')&&/^\d{4}-\d\d-\d\d$/.test(i.date);
+function read(){const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(a)||!a.every(valid))throw Error('data');return a}
+function write(a){localStorage.setItem(KEY,JSON.stringify(a));items=a;render()}
+const LKEY='ausgabenB.limits';
+const IKEY='ausgabenB.income';
+const CATLAST='ausgabenB.lastcat';
+let income=Number(localStorage.getItem(IKEY))||0;
+function saveIncome(c){if(c>0)localStorage.setItem(IKEY,c);else localStorage.removeItem(IKEY);income=c>0?c:0;render()}
+/* leer oder 0 = kein Balken; NaN = ungültig */
+const readIncome=v=>v.trim()?cents(v):0;
+const CKEY='ausgabenB.cats';
+const okid=v=>typeof v==='string'&&/^[a-z0-9]{1,30}$/.test(v)&&v!=='none';
+const okc=c=>c&&Array.isArray(c.cats)&&c.cats.length>0&&c.cats.every(x=>x&&okid(x.id)&&typeof x.name==='string'&&x.name.length<=16&&Number.isInteger(x.c)&&x.c>=0);
+/* alte Einstellung {count,names} umwandeln */
+const upg=c=>c&&c.count&&Array.isArray(c.names)?{cats:LEGACY.slice(0,c.count).map((x,k)=>({...x,name:c.names[k]||''}))}:c;
+function saveCfg(c){localStorage.setItem(CKEY,JSON.stringify(c));cfg=c}
+const okl=o=>o&&typeof o==='object'&&Object.entries(o).every(([k,v])=>okid(k)&&Number.isInteger(v)&&v>=0);
+function saveLimits(n){localStorage.setItem(LKEY,JSON.stringify(n));limits=n;render()}
+function fail(d){$('top').textContent=$('msg').textContent=t(d);$('save').textContent=t('Speichern nicht verfügbar');$('save').disabled=true}
+try{
+  items=read();const l=JSON.parse(localStorage.getItem(LKEY)||'{}');if(!okl(l))throw 0;limits=l;const k=upg(JSON.parse(localStorage.getItem(CKEY)||'null'));if(k&&!okc(k))throw 0;cfg=k;loaded=true;
+  col={doc:id=>({
+    set:async d=>write([...read().filter(i=>i.id!==id),{id,...d}]),
+    delete:async()=>write(read().filter(i=>i.id!==id))})};
+  $('save').disabled=false;$('save').textContent=t('Hinzufügen');render();
+}catch(x){fail('Gespeicherte Daten sind nicht lesbar. Es wird nichts überschrieben.')}
+navigator.storage?.persist?.();
+$('export').onclick=async()=>{
+  const name='ausgaben-'+iso(new Date())+'.json',file=new File([JSON.stringify({items:read(),limits,cats:cfg,income})],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(x){if(x.name==='AbortError')return}}
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
+};
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f||!col)return;
+  try{
+    const d=JSON.parse(await f.text()),neu=Array.isArray(d)?d:d.items,nl=d.limits;if(nl&&!okl(nl))throw 0;const nc=upg(d.cats);if(nc&&!okc(nc))throw 0;if(!Array.isArray(neu)||!neu.every(valid))throw 0;
+    const m=new Map(read().map(i=>[i.id,i]));neu.forEach(i=>m.set(i.id,i));
+    if(nc)saveCfg(nc);
+    else if(cfg&&neu.some(i=>i.cat==='fun'||i.cat==='must'))saveCfg({cats:[...cfg.cats.map(x=>LEGACY.find(l=>l.id===x.id&&!x.name)||x),...LEGACY.filter(l=>!cfg.cats.some(x=>x.id===l.id))]});write([...m.values()]);if(nl)saveLimits(nl);if(Number.isInteger(d.income)&&d.income>0){saveIncome(d.income)}render();drawSettings();$('info').textContent=lang==='en'?neu.length+' entries restored.':neu.length+' Einträge eingelesen.';
+  }catch(x){$('info').textContent=t('Diese Datei ist keine gültige Sicherung.')}
+  $('file').value='';
+};
+/* Im iPhone-Browser zuerst die 2 Installations-Slides, in der App die normale Einführung */
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const all=[...document.querySelectorAll('.slide')];let slides=[],page=0,seen='';
+function mark(n){
+  page=n;
+  if(document.activeElement===$('incomeslide'))$('incomeslide').blur();
+  [...$('dots').children].forEach((x,k)=>x.className=k===n?'on':'');
+  const last=n===slides.length-1,inst=seen==='ausgabenB.install';
+  $('next2').textContent=t(inst?(last?'Zurück':'Weiter'):last?'App starten':n===0?'Los geht’s':'Weiter');
+  $('flags').style.visibility=n===0?'':'hidden';
+  $('skip').style.visibility=last||inst?'hidden':'';
+}
+$('incomeslide').oninput=()=>{
+  const c=readIncome($('incomeslide').value);
+  $('incomehint').textContent=t(c>=0?'Optional':'Bitte einen Betrag wie 2000 eingeben.');
+  if(c>=0)saveIncome(c);
+};
+/* während „Weiter“ selbst scrollt, darf das Scrollen die Punkte nicht auf die alte Seite zurücksetzen */
+let target=null;
+$('view').addEventListener('pointerdown',()=>target=null);
+$('view').addEventListener('touchstart',()=>target=null,{passive:true});
+function showSlide(n){target=n;mark(n);$('view').scrollTo({left:n*$('view').clientWidth,behavior:'smooth'})}
+/* Wischen erledigt der Browser selbst (Scroll-Einrasten): flüssig, auch in Safari */
+$('view').addEventListener('scroll',()=>{const w=$('view').clientWidth,n=Math.round($('view').scrollLeft/w);if(target!=null){if(Math.abs($('view').scrollLeft-target*w)<2)target=null;return}if(w&&n!==page&&n>=0&&n<slides.length)mark(n)},{passive:true});
+function intro(){
+  const get=k=>localStorage.getItem(k);
+  /* im iPhone-Browser bleibt die Anleitung immer stehen: nutzbar ist nur die installierte App */
+  const inst=ios&&!app;
+  if(!inst&&get('ausgabenB.intro'))return;
+  seen=inst?'ausgabenB.install':'ausgabenB.intro';
+  slides=all.filter(x=>x.classList.contains('install')===inst);
+  $('dots').replaceChildren(...slides.map(()=>el('i')));
+  for(const x of all)x.hidden=!slides.includes(x);
+  $('incomeslide').value=income?money(income):'';
+  target=null;$('intro').showModal();mark(0);$('view').scrollLeft=0;
+}
+function setLang(l){
+  lang=l;try{localStorage.setItem(LANGKEY,l)}catch(x){}
+  translate();setType(type);render();
+  if(loaded)$('save').textContent=t(editing?'Änderung speichern':'Hinzufügen');
+  if($('limdlg').open){$('info').textContent=$('lmsg').textContent='';drawSettings()}
+  if($('intro').open){mark(page);$('incomehint').textContent=t('Optional');$('incomeslide').value=income?money(income):''}
+}
+/* im Browser neu laden, damit der Name beim Hinzufügen zum Home-Bildschirm stimmt */
+for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{
+  if(b.dataset.lang===lang)return;
+  setLang(b.dataset.lang);
+  if(!app)location.replace((lang==='de'?'./':lang+'.html')+'?lang='+lang);
+};
+$('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
+$('intro').oncancel=e=>e.preventDefault();
+$('skip').onclick=()=>$('intro').close();
+$('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(seen,'1');intro()}catch(x){}};
+try{intro()}catch(x){}
+$('reset').onclick=()=>$('confirm').showModal();
+$('no').onclick=()=>$('confirm').close();
+$('sno').onclick=()=>$('series').close();
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,IKEY,CATLAST])localStorage.removeItem(k);location.reload()};
+/* iOS kennt nur EINE Farbe für den Bereich über und unter der Seite: oben (auch beim Runterziehen) blau, sonst schwarz */
+const edge=()=>document.documentElement.style.backgroundColor=scrollY>0?'#000':'#0d1b31';
+addEventListener('scroll',edge,{passive:true});edge();
+/* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
+for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

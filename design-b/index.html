@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script>
-/* Name und Manifest stehen schon beim Laden fest: iOS übernimmt nachträgliche Änderungen beim Hinzufügen nicht sicher */
+/* Jede Sprache hat eine eigene Seite mit festem App-Namen; im Browser zur passenden Seite wechseln */
+var PAGELANG='de';
 (function(){
+  if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)return;
+  const ok=['de','en'],sys=(navigator.language||'de').slice(0,2);
   let l;try{l=localStorage.getItem('ausgabenB.lang')}catch(x){}
-  if(l!=='de'&&l!=='en')l=new URLSearchParams(location.search).get('lang');
-  if(l!=='de'&&l!=='en')l=(navigator.language||'de').startsWith('de')?'de':'en';
-  const en=l==='en',n=en?'Expenses':'Ausgaben';
-  document.write('<title>'+n+'</title><meta name="apple-mobile-web-app-title" content="'+n+'"><link rel="manifest" href="manifest'+(en?'.en':'')+'.webmanifest">');
+  if(!ok.includes(l))l=new URLSearchParams(location.search).get('lang');
+  if(!ok.includes(l))l=PAGELANG!=='de'?PAGELANG:ok.includes(sys)?sys:'en';
+  if(l!==PAGELANG)location.replace((l==='de'?'./':l+'.html')+'?lang='+l);
 })();
 </script>
+<title>Ausgaben</title>
+<meta name="apple-mobile-web-app-title" content="Ausgaben">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d1b31">
@@ -377,7 +382,7 @@ body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-rep
 const $=i=>document.getElementById(i);
 /* Sprache: gespeicherte Wahl, sonst die des Handys. Deutsch ist die Vorlage, EN die Übersetzung. */
 const LANGKEY='ausgabenB.lang';
-let lang=(()=>{try{const v=localStorage.getItem(LANGKEY);if(v==='de'||v==='en')return v}catch(x){}const q=new URLSearchParams(location.search).get('lang');if(q==='de'||q==='en')return q;return(navigator.language||'de').startsWith('de')?'de':'en'})();
+let lang=(()=>{try{const v=localStorage.getItem(LANGKEY);if(v==='de'||v==='en')return v}catch(x){}const q=new URLSearchParams(location.search).get('lang');if(q==='de'||q==='en')return q;if(PAGELANG!=='de')return PAGELANG;return(navigator.language||'de').startsWith('de')?'de':'en'})();
 const EN={"Kategorien und Grenzen": "Categories and limits", "ausgegeben": "spent", "übrig": "left", "Einmalige Buchungen": "One-off entries", "Monatliche Buchungen": "Monthly entries", "Einmalig": "One-off", "Monatlich": "Monthly", "Wofür? (optional)": "What for? (optional)", "Datum": "Date", "Bis (optional)": "Until (optional)", "Abbrechen": "Cancel", "Betrag in €": "Amount in €", "Ausgabe": "Expense", "Einstellungen": "Settings", "Schließen": "Close", "Einkommen pro Monat": "Monthly income", "Optional · Tippen zum Ändern": "Optional · Tap to change", "Deine Kategorien": "Your categories", "Sicherung": "Backup", "Sichern": "Back up", "Wiederherstellen": "Restore", "Alles zurücksetzen": "Reset everything", "Name": "Name", "Grenze pro Monat in € (optional)": "Monthly limit in € (optional)", "Fertig": "Done", "Kategorie löschen": "Delete category", "Einträge gelöschter Kategorien bleiben erhalten.": "Entries of deleted categories are kept.", "Übersicht": "Overview", "Statistik": "Statistics", "Neue Ausgabe": "New expense", "Zurück": "Back", "Weiter": "Next", "Zeitraum in Monaten": "Range in months", "1 J": "1 Y", "2 J": "2 Y", "Alles": "All", "Summe im Zeitraum": "Total in range", "Größte Posten im Zeitraum": "Biggest items in range", "Wirklich alles zurücksetzen?": "Really reset everything?", "Alle Ausgaben, Kategorien und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.": "All expenses, categories and limits on this device will be deleted. This cannot be undone.", "Ja, alles löschen": "Yes, delete all", "Buchungen": "Entries", "Monatliche Ausgabe löschen?": "Delete monthly expense?", "Sie wird in allen Monaten entfernt, auch in vergangenen.": "It will be removed from all months, including past ones.", "Ja, löschen": "Yes, delete", "Einführung": "Introduction", "Überspringen": "Skip", "Als App": "Install as", "installieren": "an app", "Tippe unten auf": "Tap", "Teilen": "Share", "Nicht da? Erst „…“ tippen.": "Not there? Tap “…” first.", "Lesezeichen hinzufügen": "Add Bookmark", "Auf der Seite suchen": "Find on Page", "Zum Home-Bildschirm": "Add to Home Screen", "Drucken": "Print", "Zum Home-": "Add to", "Bildschirm": "Home Screen", "Wähle": "Choose", "„Zum Home-Bildschirm“": "“Add to Home Screen”", "Nicht da? „Mehr anzeigen“ tippen oder Link in Safari öffnen.": "Not there? Tap “View More” or open the link in Safari.", "Hinzufügen": "Add", "Als Web-App öffnen": "Open as Web App", "Schalter an": "Switch on", "„Als Web-App öffnen“": "“Open as Web App”", "muss an sein (grün). Dann": "must be on (green). Then", "„Hinzufügen“": "“Add”", "Danach die App über das neue Symbol öffnen.": "Then open the app with the new icon.", "Deine Ausgaben": "Your spending", "auf einen Blick": "at a glance", "Die Ringe zeigen, wie viel du diesen Monat wofür ausgegeben hast.": "The rings show what you spent this month, and on what.", "Deine Kategorien": "Your categories", "Teile auf, wie du willst, z. B.:": "Split them as you like, e.g.:", "Allgemein": "General", "Essen, Miete, Versicherung": "Food, rent, insurance", "Spaß": "Fun", "Kino, Essengehen, Hobbys": "Cinema, eating out, hobbies", "Kategorien hinzufügen oder löschen.": "Add or delete categories.", "Miete": "Rent", "Schnell eingetragen": "Added in seconds", "Neue Ausgabe: „+“ unten.": "New expense: “+” below.", "Monatliche Kosten zählen automatisch mit.": "Monthly costs count automatically.", "Bearbeiten/Löschen: nach links wischen.": "Edit/delete: swipe left.", "Dein Einkommen": "Your income", "Sieh, was vom Monat übrig bleibt.": "See what is left of the month.", "Pro Monat": "Per month", "Deine Daten": "Your data", "bleiben bei dir": "stays with you", "Nur auf deinem Handy gespeichert. Ohne Konto.": "Stored only on your phone. No account.", "Tipp": "Tip", "Ab und zu „Sichern“, z. B. vor einem Handywechsel.": "Back up now and then, e.g. before switching phones.", "Bitte eine Kategorie wählen.": "Please choose a category.", "Bitte einen Betrag wie 12,50 eingeben.": "Please enter an amount like 12.50.", "Bitte ein Datum wählen.": "Please choose a date.", "Das Ende liegt vor dem Start.": "The end is before the start.", "Nicht gespeichert. Prüf die Verbindung und tippe erneut.": "Not saved. Please try again.", "Erste Abbuchung": "First payment", "Änderung speichern": "Save changes", "Speichern nicht verfügbar": "Saving unavailable", "Gespeicherte Daten sind nicht lesbar. Es wird nichts überschrieben.": "Saved data cannot be read. Nothing will be overwritten.", "Löschen fehlgeschlagen.": "Delete failed.", "Bearbeiten": "Edit", "Löschen": "Delete", "monatlich": "monthly", "Keine Ausgaben.": "No expenses.", "Noch keine.": "None yet.", "keine Grenze": "no limit", "Keine Grenze gesetzt": "No limit set", "Seit dem ersten Eintrag": "Since the first entry", "Letzter Monat": "Last month", "Diese Datei ist keine gültige Sicherung.": "This file is not a valid backup.", "Los geht’s": "Let’s go", "App starten": "Start app", "Optional": "Optional", "Bitte einen Betrag wie 2000 eingeben.": "Please enter an amount like 2000.", "Bitte einen Betrag wie 500 eingeben.": "Please enter an amount like 500.", "Wirklich löschen?": "Really delete?", "Neu": "New", "Kategorie": "Category"};
 const t=d=>lang==='en'&&EN[d]!=null?EN[d]:d;
 const loc=()=>lang==='en'?'en-GB':'de-DE';
@@ -812,7 +817,7 @@ function setLang(l){
 for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{
   if(b.dataset.lang===lang)return;
   setLang(b.dataset.lang);
-  if(!app)location.replace('?lang='+lang);
+  if(!app)location.replace((lang==='de'?'./':lang+'.html')+'?lang='+lang);
 };
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
 $('intro').oncancel=e=>e.preventDefault();

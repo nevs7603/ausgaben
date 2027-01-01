@@ -1,5 +1,5 @@
 const C='ausgaben-b';
-const F=['./','index.html','manifest.webmanifest','manifest.en.webmanifest','icon.png'];
+const F=['./','index.html','en.html','manifest.webmanifest','manifest.en.webmanifest','icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 /* Netz zuerst; ohne Netz ODER bei Fehlerseite (z. B. Seite abgeschaltet) die gespeicherte App */
