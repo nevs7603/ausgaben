@@ -82,11 +82,10 @@ fieldset{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:4px 0
 </head>
 <body>
 <h1 id="month"></h1>
-<div class="seg" id="view"><button data-v="week">Woche</button><button data-v="month">Monat</button></div>
 <div class="nav"><button id="prev" aria-label="Zurück">‹</button><button id="period" style="font-size:16px"></button><button id="next" aria-label="Weiter">›</button></div>
 <div class="ring"><svg width="250" height="250" viewBox="0 0 250 250" fill="none" stroke-width="17" aria-hidden="true"><circle id="t_invest" cx="125" cy="125" r="115" stroke="#0f2a4d"></circle><circle id="r_invest" cx="125" cy="125" r="115" stroke="#4c9dff" pathLength="100" stroke-linecap="round" hidden></circle><circle id="t_fun" cx="125" cy="125" r="95" stroke="#4d2410"></circle><circle id="r_fun" cx="125" cy="125" r="95" stroke="#ff9a4d" pathLength="100" stroke-linecap="round" hidden></circle><circle id="t_must" cx="125" cy="125" r="75" stroke="#1f3d2b"></circle><circle id="r_must" cx="125" cy="125" r="75" stroke="#5ee08c" pathLength="100" stroke-linecap="round" hidden></circle></svg>
 <div class="center"><b id="sum">–</b><span class="sub">ausgegeben</span></div></div>
-<div class="sub" id="split"></div><div class="sub" id="budgettitle" style="margin:6px 0"></div>
+<div class="sub" id="split"></div><div class="sub" id="budgettitle" style="margin:6px 0" hidden></div>
 <div class="tiles" id="budgets"></div><div id="top" role="alert"></div>
 <button type="button" class="link" id="editlimits" style="width:100%">Kategorien und Grenzen</button>
 
@@ -208,7 +207,6 @@ function row(it,dateText,actions){
 }
 function render(){
   const[from,to]=range(view,anchor);
-  for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===view);
   $('period').textContent=view==='month'?from.toLocaleDateString('de-DE',{month:'long',year:'numeric'})
     :from.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' – '+to.toLocaleDateString('de-DE');
   if(!loaded)return;
@@ -296,7 +294,6 @@ $('limits').onsubmit=async ev=>{
       $('lmsg').textContent=($('n_'+id).value.trim()||defName(k,formCount))+': Bitte einen Betrag wie 500 eingeben.';return}n[id]=c}
   try{saveCfg({count:formCount,names:IDS.map(id=>$('n_'+id).value.trim())});await saveLimits(n);$('limdlg').close()}catch(x){$('lmsg').textContent='Nicht gespeichert.'}
 };
-$('view').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;render()}};
 $('type').onclick=e=>{if(e.target.dataset.t)setType(e.target.dataset.t)};
 function step(n){
   anchor=view==='month'?new Date(anchor.getFullYear(),anchor.getMonth()+n,1):new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()+7*n);
