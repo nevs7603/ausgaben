@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ausgaben</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ausgaben">
@@ -143,6 +143,13 @@ h2.sec{color:var(--mut);margin:0 4px 6px}
 .sw{border-radius:0}.sw:first-child{border-top:0}
 .bottom #openstats{width:90px;background:none;color:var(--mut)}
 #add #amount:focus{outline:none}
+
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#reset{width:100%;margin-top:18px;min-height:48px;border-radius:24px;background:#ff5a5f22;color:var(--bad);font-weight:600}
+#confirm{width:calc(100% - 48px);max-width:340px;height:auto;border-radius:28px;background:#232329;padding:22px;margin:auto;text-align:center}
+#confirm h2{font-size:20px;margin-bottom:8px}#confirm p{color:#c7c7cc;margin:0 0 16px}
+#confirm button{width:100%;min-height:50px;border-radius:25px;font-weight:600;margin-top:8px;background:#ffffff14}
+#confirm #yes{background:#ff5a5f;color:#fff}
 </style>
 </head>
 <body>
@@ -169,10 +176,10 @@ h2.sec{color:var(--mut);margin:0 4px 6px}
   <button type="button" class="link" id="cancel" style="width:100%">Abbrechen</button>
   <div id="msg" role="alert"></div>
 </form></dialog>
-<dialog id="limdlg" aria-label="Kreise und Grenzen"><div class="card"><div class="head"><h2>Deine Kreise</h2><button type="button" class="round soft" id="closelim" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><form id="limits" novalidate>
+<dialog id="limdlg" aria-label="Kreise und Grenzen"><div class="card"><div class="head"><h2>Einstellungen</h2><button type="button" class="round soft" id="closelim" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><form id="limits" novalidate>
 <div id="catrows"></div><button type="button" class="soft" id="addcat" style="width:100%;margin:12px 0">+ Kreis hinzufügen</button>
 <div class="meta">Einträge gelöschter Kreise bleiben erhalten.</div>
-<button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form></div></dialog>
+<button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form><button type="button" id="reset">Alles zurücksetzen</button></div></dialog>
 <div class="bottom"><button type="button" id="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Übersicht</button><button type="button" id="plus" aria-label="Neue Ausgabe"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="openstats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Statistik</button></div>
 <dialog id="stats" aria-label="Statistik">
 <div class="head"><h2>Statistik</h2><button type="button" class="round glass" id="closestats" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -184,6 +191,9 @@ h2.sec{color:var(--mut);margin:0 4px 6px}
 <section class="card"><h2>Sicherung</h2><div class="meta">Die Daten liegen nur auf diesem Gerät.</div>
 <div class="two"><button type="button" id="export">Sichern</button><button type="button" id="import">Wiederherstellen</button></div>
 <input type="file" id="file" accept=".json,application/json" hidden><div class="meta" id="info" role="status"></div></section>
+<dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle">Wirklich alles zurücksetzen?</h2>
+<p>Alle Ausgaben, Kreise und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+<button type="button" id="no" autofocus>Abbrechen</button><button type="button" id="yes">Ja, alles löschen</button></dialog>
 <dialog id="intro" aria-label="Einführung">
 <button type="button" id="skip">Überspringen</button>
 <section class="slide"><svg width="220" height="220" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/><circle cx="115" cy="115" r="56" stroke="#1f3d2b"/><circle cx="115" cy="115" r="56" stroke="#5ee08c" pathLength="100" stroke-dasharray="45 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgaben<br>auf einen Blick</h1><p>Trag ein, was du ausgibst. Die Ringe zeigen dir, wie viel du diesen Monat schon für was verbraucht hast.</p></section>
@@ -466,6 +476,12 @@ $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):$('intro').close()
 $('skip').onclick=()=>$('intro').close();
 $('intro').onclose=()=>{try{localStorage.setItem('ausgabenB.intro','1')}catch(x){}};
 try{if(!localStorage.getItem('ausgabenB.intro')){showSlide(0);$('intro').showModal()}}catch(x){}
+$('reset').onclick=()=>$('confirm').showModal();
+$('no').onclick=()=>$('confirm').close();
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,'ausgabenB.intro'])localStorage.removeItem(k);location.reload()};
+/* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
+for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
