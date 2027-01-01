@@ -157,10 +157,10 @@ h2.sec{color:var(--mut);margin:0 4px 6px}
 
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 #reset{width:100%;margin-top:18px;min-height:48px;border-radius:24px;background:#ff5a5f22;color:var(--bad);font-weight:600}
-#confirm{width:calc(100% - 48px);max-width:340px;height:fit-content;border-radius:28px;background:#232329;padding:22px;margin:auto;text-align:center}
-#confirm h2{font-size:20px;margin-bottom:8px}#confirm p{color:#c7c7cc;margin:0 0 16px}
-#confirm button{width:100%;min-height:50px;border-radius:25px;font-weight:600;margin-top:8px;background:#ffffff14}
-#confirm #yes{background:#ff5a5f;color:#fff}
+#confirm,#series{width:calc(100% - 48px);max-width:340px;height:fit-content;border-radius:28px;background:#232329;padding:22px;margin:auto;text-align:center}
+#confirm h2,#series h2{font-size:20px;margin-bottom:8px}#confirm p,#series p{color:#c7c7cc;margin:0 0 16px}
+#confirm button,#series button{width:100%;min-height:50px;border-radius:25px;font-weight:600;margin-top:8px;background:#ffffff14}
+#confirm #yes,#series #syes{background:#ff5a5f;color:#fff}
 
 .sw .what{overflow:hidden}.sw .what b,.sw .what .meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sw .av,.sw .amt{flex:none}
@@ -227,6 +227,10 @@ button{-webkit-tap-highlight-color:transparent}
 
 /* iPhone-App: ist die Seite zu kurz zum Scrollen, sitzt die untere Leiste zu hoch (schwarzer Streifen darunter) */
 @media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
+
+.sw .what .line{display:flex;align-items:center;gap:8px;min-width:0}.sw .what .line b{min-width:0}
+.tag{flex:none;font-size:11px;font-weight:700;color:#c9a8ff;background:#b58cff2e;border-radius:8px;padding:1px 7px;overflow:hidden;white-space:nowrap;max-width:calc(90px*(1 - var(--p)));padding-inline:calc(7px*(1 - var(--p)));opacity:calc(1 - var(--p));transition:max-width .2s,opacity .2s,padding .2s}
+.sw.drag .tag{transition:none}
 </style>
 </head>
 <body>
@@ -271,6 +275,9 @@ button{-webkit-tap-highlight-color:transparent}
 <dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle">Wirklich alles zurücksetzen?</h2>
 <p>Alle Ausgaben, Kreise und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
 <button type="button" id="no" autofocus>Abbrechen</button><button type="button" id="yes">Ja, alles löschen</button></dialog>
+<dialog id="series" aria-labelledby="stitle"><h2 id="stitle">Monatliche Ausgabe löschen?</h2>
+<p>Sie wird in allen Monaten entfernt, auch in vergangenen.</p>
+<button type="button" id="sno" autofocus>Abbrechen</button><button type="button" id="syes">Ja, löschen</button></dialog>
 <dialog id="intro" aria-label="Einführung">
 <button type="button" id="skip">Überspringen</button>
 <div id="view"><div id="track">
@@ -372,21 +379,23 @@ let opened=null;
 const ICON={edit:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',del:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
 /* ohne Namen steht der Kreis in der Liste */
 const title=i=>i.name||catName(conf().cats.length===1?conf().cats[0].id:i.cat)||'Ausgabe';
-function row(it,dateText,actions,list){
+function row(it,dateText,actions,list,tag){
   const r=el('div','row sw'),f=el('div','front'),a=conf().cats;
   const c=a.find(x=>x.id===(a.length===1?a[0].id:it.cat)),color=c?PAL[c.c%PAL.length]:'#a1a1a8';
   const av=el('span','av',[...title(it).trim()][0]?.toUpperCase()||'?');av.style.color=color;av.style.background=color+'26';
-  const w=el('div','what');w.append(el('b','',title(it)));
+  const w=el('div','what');const line=el('div','line');line.append(el('b','',title(it)));if(tag)line.append(el('span','tag',tag));w.append(line);
   const meta=[a.length>1?catName(it.cat):'',dateText].filter(Boolean).join(' · ');if(meta)w.append(el('span','meta',meta));
   f.append(av,w,el('span','amt',eur(it.cents)));r.append(f);
   if(!actions)return r;
   const key=list+it.id,acts=el('div','acts');r.classList.add('swipe');if(opened===key)r.classList.add('shown');
   const e=el('button');e.type='button';e.innerHTML=ICON.edit;e.setAttribute('aria-label','Bearbeiten');e.onclick=()=>{toggle(false);edit(it)};
   const d=el('button','rm');d.type='button';d.setAttribute('aria-label','Löschen');d.innerHTML=ICON.del;
-  d.onclick=async()=>{
+  const remove=async()=>{
     opened=null;
     try{await col.doc(it.id).delete();if(editing===it.id)reset()}catch(x){$('top').textContent='Löschen fehlgeschlagen.'}
   };
+  /* unter „Buchungen“ hängt an einer monatlichen Zeile die ganze Serie: vorher fragen */
+  d.onclick=()=>{if(!tag)return remove();const q=$('series');$('syes').onclick=()=>{q.close();remove()};q.showModal()};
   /* direkt beim Loslassen ausführen: nach dem Wischen kommt beim ersten Tippen oft kein click an */
   for(const b of[e,d])b.addEventListener('touchend',v=>{v.preventDefault();b.click()});
   acts.append(e,d);r.append(acts);
@@ -417,7 +426,7 @@ function render(){
   const total=t=>booked.filter(x=>x.it.type===t).reduce((s,x)=>s+x.it.cents,0);
   $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
   $('split').textContent='Einmalig '+eur(total('once'))+' · Monatlich '+eur(total('monthly'));
-  $('list').replaceChildren(...booked.map(x=>row(x.it,de(x.d)+(x.it.type==='monthly'?' · monatlich':''),x.it.type==='once','l')));
+  $('list').replaceChildren(...booked.map(x=>row(x.it,de(x.d),true,'l',x.it.type==='monthly'?'monatlich':'')));
   $('nlist').textContent=booked.length;
   if(!booked.length)$('list').append(el('div','meta','Keine Ausgaben.'));
   const fx=items.filter(i=>i.type==='monthly').sort((a,b)=>b.cents-a.cents);
@@ -623,6 +632,7 @@ $('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(see
 try{intro()}catch(x){}
 $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
+$('sno').onclick=()=>$('series').close();
 $('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY])localStorage.removeItem(k);location.reload()};
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
