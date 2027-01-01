@@ -3,13 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Ausgaben</title>
+<script>
+/* Name und Manifest stehen schon beim Laden fest: iOS übernimmt nachträgliche Änderungen beim Hinzufügen nicht sicher */
+(function(){
+  let l;try{l=localStorage.getItem('ausgabenB.lang')}catch(x){}
+  if(l!=='de'&&l!=='en')l=new URLSearchParams(location.search).get('lang');
+  if(l!=='de'&&l!=='en')l=(navigator.language||'de').startsWith('de')?'de':'en';
+  const en=l==='en',n=en?'Expenses':'Ausgaben';
+  document.write('<title>'+n+'</title><meta name="apple-mobile-web-app-title" content="'+n+'"><link rel="manifest" href="manifest'+(en?'.en':'')+'.webmanifest">');
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ausgaben">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0d1b31">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--fg:#111;--mut:#6b6b73;--line:#e3e3e8;--acc:#0a66d8;--bad:#c62828}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--mut:#9a9aa2;--line:#303034;--acc:#4c9dff;--bad:#ff6b63}}
@@ -801,7 +808,12 @@ function setLang(l){
   if($('limdlg').open){$('info').textContent=$('lmsg').textContent='';drawSettings()}
   if($('intro').open){mark(page);$('incomehint').textContent=t('Optional');$('incomeslide').value=income?money(income):''}
 }
-for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>setLang(b.dataset.lang);
+/* im Browser neu laden, damit der Name beim Hinzufügen zum Home-Bildschirm stimmt */
+for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{
+  if(b.dataset.lang===lang)return;
+  setLang(b.dataset.lang);
+  if(!app)location.replace('?lang='+lang);
+};
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
 $('intro').oncancel=e=>e.preventDefault();
 $('skip').onclick=()=>$('intro').close();
