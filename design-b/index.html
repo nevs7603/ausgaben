@@ -194,12 +194,13 @@ button{-webkit-tap-highlight-color:transparent}
 .sw .acts{opacity:var(--p);transition:opacity .2s}
 .sw.drag .front,.sw.drag .av,.sw.drag .acts{transition:none}
 
-/* Blatt gleitet beim Öffnen weich nach oben (kurzer Weg, damit iOS die Tastatur richtig ausrichtet) */
-#add[open]{animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
-#add[open]::backdrop{animation:fadein .36s ease-out}
-@keyframes sheetup{from{transform:translateY(70px);opacity:0}}
+/* eigener Cursor: der von iOS bleibt beim Bewegen des Blatts stehen */
+#add #amount{caret-color:transparent}
+#caret{flex:none;width:3px;height:52px;border-radius:2px;background:#4c9dff;margin:0 -3px 0 -8px;visibility:hidden}
+#amount:focus+#caret{visibility:visible;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#add[open]::backdrop{animation:fadein .4s ease-out}
 @keyframes fadein{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){#add[open],#add[open]::backdrop{animation:none}}
 </style>
 </head>
 <body>
@@ -216,7 +217,7 @@ button{-webkit-tap-highlight-color:transparent}
 <h2 class="sec">Monatliche Kosten</h2><section class="card"><div id="fixed"></div></section>
 <dialog id="add" aria-label="Ausgabe"><form class="card" id="form" novalidate>
   <div class="grab"></div>
-  <div class="amountrow"><input id="amount" placeholder="0" aria-label="Betrag in €" inputmode="decimal" autocomplete="off"><span>€</span></div>
+  <div class="amountrow"><input id="amount" placeholder="0" aria-label="Betrag in €" inputmode="decimal" autocomplete="off"><i id="caret" aria-hidden="true"></i><span>€</span></div>
   <div class="seg" id="cat"></div>
   <div class="seg" id="type"><button type="button" data-t="once">Einmalig</button><button type="button" data-t="monthly">Monatlich</button></div>
   <input id="name" placeholder="Wofür?" maxlength="60" autocomplete="off">
@@ -400,6 +401,11 @@ function setType(t){
   $('endwrap').hidden=t!=='monthly';
   $('datelabel').textContent=t==='monthly'?'Erste Abbuchung':'Datum';
 }
+/* Öffnen: erst Fokus an der Endposition (damit iOS die Tastatur richtig ausrichtet), dann von unten hochgleiten */
+function openSheet(){
+  const d=$('add'),a=$('amount');d.showModal();a.focus();a.setSelectionRange(a.value.length,a.value.length);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.32,.72,0,1)'});
+}
 function fit(){$('amount').style.width=Math.max(1,$('amount').value.replace(/[.,]/g,'').length+.55*($('amount').value.match(/[.,]/g)||[]).length)+.15+'ch'}
 $('amount').oninput=fit;
 /* Blatt am Griff (oder an freier Fläche) nach unten ziehen zum Schließen */
@@ -426,7 +432,7 @@ function edit(it){
   $('name').value=it.name;$('amount').value=(it.cents/100).toFixed(2).replace('.',',');
   $('date').value=it.date;$('end').value=it.end||'';fit();
   $('save').textContent='Änderung speichern';$('msg').textContent='';
-  $('add').showModal();
+  openSheet();
 }
 $('form').onsubmit=async ev=>{
   ev.preventDefault();if(!col)return;
@@ -492,7 +498,7 @@ $('addcat').onclick=()=>{
 $('editlimits').onclick=openLimits;
 $('home').onclick=()=>{anchor=new Date();render();scrollTo({top:0,behavior:'smooth'})};
 $('closelim').onclick=()=>$('limdlg').close();
-$('plus').onclick=()=>{reset();setType('once');$('msg').textContent='';$('add').showModal()};
+$('plus').onclick=()=>{reset();setType('once');$('msg').textContent='';openSheet()};
 $('add').onclose=()=>{reset();$('msg').textContent=''};
 $('limits').onsubmit=async ev=>{
   ev.preventDefault();const n={};
