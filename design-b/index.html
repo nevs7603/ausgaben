@@ -104,7 +104,7 @@ dialog::backdrop{background:#000c}
 .switch{width:52px;height:32px;border-radius:16px;background:#34c759;position:relative;flex:none}.switch::after{content:"";position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:14px;background:#fff}
 #backup{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 #dots{display:flex;justify-content:center;gap:6px;margin:12px 0}
-#dots i{width:8px;height:8px;border-radius:4px;background:#48484e}#dots i.on{width:22px;background:var(--fg)}
+#dots i{width:8px;height:8px;border-radius:4px;background:#48484e;transition:width .25s,background-color .25s}#dots i.on{width:22px;background:var(--fg)}
 #next2{flex:none;height:54px;border-radius:27px;background:var(--fg);color:#000;font-weight:600;width:100%}
 #stats{padding:calc(28px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
 
@@ -702,9 +702,13 @@ $('incomeslide').oninput=()=>{
   $('incomehint').textContent=c>=0?'Optional':'Bitte einen Betrag wie 2000 eingeben.';
   if(c>=0)saveIncome(c);
 };
-function showSlide(n){mark(n);$('view').scrollTo({left:n*$('view').clientWidth,behavior:'smooth'})}
+/* während „Weiter“ selbst scrollt, darf das Scrollen die Punkte nicht auf die alte Seite zurücksetzen */
+let target=null;
+$('view').addEventListener('pointerdown',()=>target=null);
+$('view').addEventListener('touchstart',()=>target=null,{passive:true});
+function showSlide(n){target=n;mark(n);$('view').scrollTo({left:n*$('view').clientWidth,behavior:'smooth'})}
 /* Wischen erledigt der Browser selbst (Scroll-Einrasten): flüssig, auch in Safari */
-$('view').addEventListener('scroll',()=>{const w=$('view').clientWidth,n=Math.round($('view').scrollLeft/w);if(w&&n!==page&&n>=0&&n<slides.length)mark(n)},{passive:true});
+$('view').addEventListener('scroll',()=>{const w=$('view').clientWidth,n=Math.round($('view').scrollLeft/w);if(target!=null){if(Math.abs($('view').scrollLeft-target*w)<2)target=null;return}if(w&&n!==page&&n>=0&&n<slides.length)mark(n)},{passive:true});
 function intro(){
   const get=k=>localStorage.getItem(k);
   /* im iPhone-Browser bleibt die Anleitung immer stehen: nutzbar ist nur die installierte App */
@@ -715,7 +719,7 @@ function intro(){
   $('dots').replaceChildren(...slides.map(()=>el('i')));
   for(const x of all)x.hidden=!slides.includes(x);
   $('incomeslide').value=income?money(income):'';
-  $('intro').showModal();mark(0);$('view').scrollLeft=0;
+  target=null;$('intro').showModal();mark(0);$('view').scrollLeft=0;
 }
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
 $('intro').oncancel=e=>e.preventDefault();
