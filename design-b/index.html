@@ -224,6 +224,9 @@ button{-webkit-tap-highlight-color:transparent}
 .fold summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
 .fold[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 .fold[open] summary{margin-bottom:8px}
+
+/* iPhone-App: ist die Seite zu kurz zum Scrollen, sitzt die untere Leiste zu hoch (schwarzer Streifen darunter) */
+@media (display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
