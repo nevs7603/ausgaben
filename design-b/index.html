@@ -255,6 +255,9 @@ button{-webkit-tap-highlight-color:transparent}
 .demo{margin:12px auto 0}.demo i{height:60%;background:#46d17a}
 .slide .card.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pay input{flex:1;min-width:0;background:none;border:0;padding:0;margin:0;text-align:right;font-size:22px;font-weight:700}.pay b{display:inline!important;font-size:22px!important}
+/* beim Runterziehen zeigt iOS die Grundfarbe von html: gleiche Farbe wie der obere Rand */
+html{background:#0d1b31}
+body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-repeat,radial-gradient(520px 400px at 50% 200px,#14294a,transparent 75%) no-repeat #000}
 </style>
 </head>
 <body>
@@ -268,8 +271,8 @@ button{-webkit-tap-highlight-color:transparent}
 
 
 
-<details class="fold"><summary><h2 class="sec">Buchungen</h2><span id="nlist"></span></summary><section class="card"><div id="list"></div></section></details>
-<details class="fold"><summary><h2 class="sec">Monatliche Kosten</h2><span id="nfixed"></span></summary><section class="card"><div id="fixed"></div></section></details>
+<details class="fold"><summary><h2 class="sec">Einmalige Buchungen</h2><span id="nlist"></span></summary><section class="card"><div id="list"></div></section></details>
+<details class="fold"><summary><h2 class="sec">Monatliche Buchungen</h2><span id="nfixed"></span></summary><section class="card"><div id="fixed"></div></section></details>
 <dialog id="add" aria-label="Ausgabe"><form class="card" id="form" novalidate>
   <div class="grab"></div>
   <div class="amountrow"><input id="amount" placeholder="0" aria-label="Betrag in €" inputmode="decimal" autocomplete="off"><i id="caret" aria-hidden="true"></i><span>€</span></div>
@@ -427,8 +430,8 @@ function row(it,dateText,actions,list,tag,noCat){
     opened=null;
     try{await col.doc(it.id).delete();if(editing===it.id)reset()}catch(x){$('top').textContent='Löschen fehlgeschlagen.'}
   };
-  /* unter „Buchungen“ hängt an einer monatlichen Zeile die ganze Serie: vorher fragen */
-  d.onclick=()=>{if(!tag)return remove();const q=$('series');$('syes').onclick=()=>{q.close();remove()};q.showModal()};
+  /* an einer monatlichen Zeile hängt die ganze Serie: vorher fragen */
+  d.onclick=()=>{if(it.type!=='monthly')return remove();const q=$('series');$('syes').onclick=()=>{q.close();remove()};q.showModal()};
   /* direkt beim Loslassen ausführen: nach dem Wischen kommt beim ersten Tippen oft kein click an */
   for(const b of[e,d])b.addEventListener('touchend',v=>{v.preventDefault();b.click()});
   acts.append(e,d);r.append(acts);
@@ -474,9 +477,10 @@ function render(){
   $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
   drawIncome(total('once')+total('monthly'));
   $('split').textContent='Einmalig '+eur(total('once'))+' · Monatlich '+eur(total('monthly'));
-  $('list').replaceChildren(...booked.map(x=>row(x.it,de(x.d),true,'l',x.it.type==='monthly'?'monatlich':'')));
-  $('nlist').textContent=booked.length;
-  if(!booked.length)$('list').append(el('div','meta','Keine Ausgaben.'));
+  const once=booked.filter(x=>x.it.type==='once');
+  $('list').replaceChildren(...once.map(x=>row(x.it,de(x.d),true,'l')));
+  $('nlist').textContent=once.length;
+  if(!once.length)$('list').append(el('div','meta','Keine Ausgaben.'));
   const fx=items.filter(i=>i.type==='monthly').sort((a,b)=>b.cents-a.cents);
   $('fixed').replaceChildren(...fx.map(i=>row(i,'ab '+de(i.date)+(i.end?' bis '+de(i.end):''),true,'f')));
   $('nfixed').textContent=fx.length;
