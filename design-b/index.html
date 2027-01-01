@@ -77,17 +77,18 @@ h1{margin:0 0 10px;font-size:34px;text-transform:capitalize}
 dialog::backdrop{background:#000c}
 #add .card,#limdlg .card{margin:0}
 #top{color:var(--bad)}
+fieldset{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:4px 0 0;min-width:0}legend{font-weight:600;padding:0 6px 0 0}
 </style>
 </head>
 <body>
 <h1 id="month"></h1>
 <div class="seg" id="view"><button data-v="week">Woche</button><button data-v="month">Monat</button></div>
 <div class="nav"><button id="prev" aria-label="Zurück">‹</button><button id="period" style="font-size:16px"></button><button id="next" aria-label="Weiter">›</button></div>
-<div class="ring"><svg width="250" height="250" viewBox="0 0 250 250" fill="none" stroke-width="17" aria-hidden="true"><circle cx="125" cy="125" r="115" stroke="#0f2a4d"></circle><circle id="r_invest" cx="125" cy="125" r="115" stroke="#4c9dff" pathLength="100" stroke-linecap="round" hidden></circle><circle cx="125" cy="125" r="95" stroke="#4d2410"></circle><circle id="r_fun" cx="125" cy="125" r="95" stroke="#ff9a4d" pathLength="100" stroke-linecap="round" hidden></circle><circle cx="125" cy="125" r="75" stroke="#1f3d2b"></circle><circle id="r_must" cx="125" cy="125" r="75" stroke="#5ee08c" pathLength="100" stroke-linecap="round" hidden></circle></svg>
+<div class="ring"><svg width="250" height="250" viewBox="0 0 250 250" fill="none" stroke-width="17" aria-hidden="true"><circle id="t_invest" cx="125" cy="125" r="115" stroke="#0f2a4d"></circle><circle id="r_invest" cx="125" cy="125" r="115" stroke="#4c9dff" pathLength="100" stroke-linecap="round" hidden></circle><circle id="t_fun" cx="125" cy="125" r="95" stroke="#4d2410"></circle><circle id="r_fun" cx="125" cy="125" r="95" stroke="#ff9a4d" pathLength="100" stroke-linecap="round" hidden></circle><circle id="t_must" cx="125" cy="125" r="75" stroke="#1f3d2b"></circle><circle id="r_must" cx="125" cy="125" r="75" stroke="#5ee08c" pathLength="100" stroke-linecap="round" hidden></circle></svg>
 <div class="center"><b id="sum">–</b><span class="sub">ausgegeben</span></div></div>
 <div class="sub" id="split"></div><div class="sub" id="budgettitle" style="margin:6px 0"></div>
 <div class="tiles" id="budgets"></div><div id="top" role="alert"></div>
-<button type="button" class="link" id="editlimits" style="width:100%">Grenzen ändern</button>
+<button type="button" class="link" id="editlimits" style="width:100%">Kategorien und Grenzen</button>
 
 
 
@@ -95,7 +96,7 @@ dialog::backdrop{background:#000c}
 <section class="card"><h2>Monatliche Kosten</h2><div id="fixed"></div></section>
 <dialog id="add" aria-label="Ausgabe"><form class="card" id="form" novalidate>
   <div class="seg" id="type"><button type="button" data-t="once">Einmalig</button><button type="button" data-t="monthly">Monatlich</button></div>
-  <div class="seg" id="cat"><button type="button" data-c="invest">Investments</button><button type="button" data-c="fun">Spaß</button><button type="button" data-c="must">Muss</button></div>
+  <div class="seg" id="cat"></div>
   <input id="name" placeholder="Wofür?" maxlength="60" autocomplete="off">
   <input id="amount" placeholder="Betrag in €" inputmode="decimal" autocomplete="off">
   <label><span id="datelabel">Datum</span><input id="date" type="date"></label>
@@ -104,12 +105,12 @@ dialog::backdrop{background:#000c}
   <button type="button" class="link" id="cancel" style="width:100%">Abbrechen</button>
   <div id="msg" role="alert"></div>
 </form></dialog>
-<dialog id="limdlg" aria-label="Monatsgrenzen"><div class="card"><div class="head"><h2>Monatsgrenzen</h2><button type="button" class="link" id="closelim">Schließen</button></div><form id="limits" novalidate>
-<label>Investments (€ pro Monat)<input id="l_invest" inputmode="decimal"></label>
-<label>Spaß (€ pro Monat)<input id="l_fun" inputmode="decimal"></label>
-<label>Muss (€ pro Monat)<input id="l_must" inputmode="decimal"></label>
-<div class="meta">Leer = keine Grenze</div>
-<button class="primary">Grenzen speichern</button><div id="lmsg" class="meta" role="alert"></div></form></div></dialog>
+<dialog id="limdlg" aria-label="Kategorien und Grenzen"><div class="card"><div class="head"><h2>Kategorien</h2><button type="button" class="link" id="closelim">Schließen</button></div><form id="limits" novalidate>
+<div class="meta">Anzahl</div><div class="seg" id="count"><button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button></div>
+<fieldset id="fs_invest"><legend style="color:#4c9dff">Kategorie 1</legend><label>Name<input id="n_invest" maxlength="16" autocomplete="off"></label><label>Grenze in € pro Monat (leer = keine)<input id="l_invest" inputmode="decimal"></label></fieldset>
+<fieldset id="fs_fun"><legend style="color:#ff9a4d">Kategorie 2</legend><label>Name<input id="n_fun" maxlength="16" autocomplete="off"></label><label>Grenze in € pro Monat (leer = keine)<input id="l_fun" inputmode="decimal"></label></fieldset>
+<fieldset id="fs_must"><legend style="color:#5ee08c">Kategorie 3</legend><label>Name<input id="n_must" maxlength="16" autocomplete="off"></label><label>Grenze in € pro Monat (leer = keine)<input id="l_must" inputmode="decimal"></label></fieldset>
+<button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form></div></dialog>
 <div class="bottom"><button type="button" id="plus">+ Ausgabe</button><button type="button" id="openstats">Statistik</button></div>
 <dialog id="stats" aria-label="Statistik">
 <div class="head"><h2>Statistik</h2><button type="button" class="link" id="closestats">Schließen</button></div>
@@ -149,20 +150,38 @@ function cents(s){
   if(s.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'').replace(',','.');
   return /^\d+(\.\d{1,2})?$/.test(s)?Math.round(Number(s)*100):NaN;
 }
-const CATS={invest:'Investments',fun:'Spaß',must:'Muss'};
-let cat='',limits={};
-function setCat(c){cat=c;for(const b of $('cat').children)b.setAttribute('aria-pressed',b.dataset.c===c)}
+const IDS=['invest','fun','must'];
 const COL={invest:'#4c9dff',fun:'#ff9a4d',must:'#5ee08c'};
+let cat='',limits={},cfg=null,formCount=1;
+/* ohne gespeicherte Einstellung: 1 Kategorie; Daten aus der ersten App behalten ihre 3 Namen */
+function conf(){
+  if(cfg)return cfg;
+  const old=items.some(i=>i.cat==='fun'||i.cat==='must')||limits.fun!=null||limits.must!=null;
+  return old?{count:3,names:['Investments','Spaß','Muss']}:{count:1,names:['','','']};
+}
+const defName=(k,n)=>n===1?'Allgemein':'Ausgaben '+(k+1);
+const active=()=>IDS.slice(0,conf().count);
+const catName=id=>{const c=conf(),k=IDS.indexOf(id);return k>=0&&k<c.count?c.names[k]||defName(k,c.count):''};
+/* bei nur einer Kategorie zählt alles dazu */
+const slot=i=>conf().count===1?'invest':active().includes(i.cat)?i.cat:'none';
+function setCat(c){cat=c;for(const b of $('cat').children)b.setAttribute('aria-pressed',b.dataset.c===c)}
+function drawCats(){
+  $('cat').replaceChildren(...active().map(id=>{const b=el('button','',catName(id));b.type='button';b.dataset.c=id;return b}));
+  $('cat').hidden=conf().count===1;setCat(cat);
+}
 function budgets(){
   const[f,t]=range('month',anchor),used={};
-  for(const i of items){const k=CATS[i.cat]?i.cat:'none';used[k]=(used[k]||0)+hits(i,f,t).length*i.cents}
+  for(const i of items){const k=slot(i);used[k]=(used[k]||0)+hits(i,f,t).length*i.cents}
   $('month').textContent=f.toLocaleDateString('de-DE',{month:'long'});
   $('budgettitle').textContent='Ringe und Grenzen: '+f.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
-  $('budgets').replaceChildren(...Object.entries(CATS).map(([k,n])=>{
+  drawCats();
+  for(const k of IDS){const off=!active().includes(k);$('t_'+k).style.display=off?'none':'';if(off)$('r_'+k).style.display='none'}
+  $('budgets').style.gridTemplateColumns='repeat('+conf().count+',minmax(0,1fr))';
+  $('budgets').replaceChildren(...active().map(k=>{const n=catName(k);
     const u=used[k]||0,l=limits[k],over=l!=null&&u>l,b=el('button','tile'+(over?' over':''));
     const share=l==null?0:l?Math.min(100,u/l*100):u?100:0,c=$('r_'+k);
     c.toggleAttribute('hidden',!share);c.style.display=share?'':'none';c.setAttribute('stroke-dasharray',share+' 100');
-    const name=el('span','',n);name.style.color=COL[k];name.style.fontSize='13px';
+    const name=el('span','',n);name.style.color=COL[k];name.style.fontSize='13px';name.style.overflowWrap='anywhere';
     b.type='button';b.onclick=openLimits;
     b.append(name,el('b','',eur(u)),el('small','',l==null?'keine Grenze':over?eur(u-l)+' drüber':'von '+eur(l)));
     return b}));
@@ -173,7 +192,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 function row(it,dateText,actions){
   const r=el('div','row'),t=el('div','top');
   t.append(el('span','',it.name),el('span','amt',eur(it.cents)));
-  r.append(t,el('div','meta',[CATS[it.cat],dateText].filter(Boolean).join(' · ')));
+  r.append(t,el('div','meta',[conf().count>1?catName(it.cat):'',dateText].filter(Boolean).join(' · ')));
   if(actions){
     const a=el('div','actions');
     const e=el('button','link','Bearbeiten');e.onclick=()=>edit(it);
@@ -224,10 +243,11 @@ function edit(it){
 $('form').onsubmit=async ev=>{
   ev.preventDefault();if(!col)return;
   const name=$('name').value.trim(),c=cents($('amount').value),date=$('date').value,end=type==='monthly'?$('end').value:'';
-  const err=!cat?'Bitte eine Kategorie wählen.':!name?'Bitte eintragen, wofür.':!(c>0)?'Bitte einen Betrag wie 12,50 eingeben.':!date?'Bitte ein Datum wählen.':end&&end<date?'Das Ende liegt vor dem Start.':'';
+  const count=conf().count,picked=count===1?cat||'invest':active().includes(cat)?cat:'';
+  const err=!picked?'Bitte eine Kategorie wählen.':!name?'Bitte eintragen, wofür.':!(c>0)?'Bitte einen Betrag wie 12,50 eingeben.':!date?'Bitte ein Datum wählen.':end&&end<date?'Das Ende liegt vor dem Start.':'';
   $('msg').textContent=err;if(err)return;
   $('save').disabled=true;
-  const data={name,cents:c,type,date,end,cat};
+  const data={name,cents:c,type,date,end,cat:picked};
   try{
     const ref=editing?col.doc(editing):col.doc(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
     await ref.set(data);reset();$('add').close();
@@ -254,20 +274,27 @@ function stats(){
 $('openstats').onclick=()=>{stats();$('stats').showModal();$('stats').scrollTop=0};
 $('closestats').onclick=()=>$('stats').close();
 $('cat').onclick=e=>{if(e.target.dataset.c)setCat(e.target.dataset.c)};
-function openLimits(){
-  if(!loaded)return;$('lmsg').textContent='';
-  for(const k in CATS)$('l_'+k).value=limits[k]!=null?(limits[k]/100).toFixed(2).replace('.',','):'';
-  $('limdlg').showModal();
+function showCount(n){
+  formCount=n;
+  for(const b of $('count').children)b.setAttribute('aria-pressed',+b.dataset.n===n);
+  IDS.forEach((id,k)=>{$('fs_'+id).hidden=k>=n;$('n_'+id).placeholder=defName(k,n)});
 }
+function openLimits(){
+  if(!loaded)return;$('lmsg').textContent='';const c=conf();
+  IDS.forEach((id,k)=>{$('n_'+id).value=c.names[k]||'';$('l_'+id).value=limits[id]!=null?(limits[id]/100).toFixed(2).replace('.',','):''});
+  showCount(c.count);$('limdlg').showModal();
+}
+$('count').onclick=e=>{if(e.target.dataset.n)showCount(+e.target.dataset.n)};
 $('editlimits').onclick=openLimits;
 $('closelim').onclick=()=>$('limdlg').close();
 $('plus').onclick=()=>{reset();setType('once');$('msg').textContent='';$('add').showModal()};
 $('add').onclose=()=>{reset();$('msg').textContent=''};
 $('limits').onsubmit=async ev=>{
   ev.preventDefault();const n={};
-  for(const k in CATS){const v=$('l_'+k).value.trim();if(!v)continue;const c=cents(v);
-    if(!(c>=0)){$('lmsg').textContent=CATS[k]+': Bitte einen Betrag wie 500 eingeben.';return}n[k]=c}
-  try{await saveLimits(n);$('limdlg').close()}catch(x){$('lmsg').textContent='Nicht gespeichert.'}
+  for(const[k,id]of IDS.entries()){const v=$('l_'+id).value.trim();if(!v)continue;const c=cents(v);
+    if(!(c>=0)){if(k>=formCount){if(limits[id]!=null)n[id]=limits[id];continue}
+      $('lmsg').textContent=($('n_'+id).value.trim()||defName(k,formCount))+': Bitte einen Betrag wie 500 eingeben.';return}n[id]=c}
+  try{saveCfg({count:formCount,names:IDS.map(id=>$('n_'+id).value.trim())});await saveLimits(n);$('limdlg').close()}catch(x){$('lmsg').textContent='Nicht gespeichert.'}
 };
 $('view').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;render()}};
 $('type').onclick=e=>{if(e.target.dataset.t)setType(e.target.dataset.t)};
@@ -284,11 +311,14 @@ const valid=i=>i&&typeof i.id==='string'&&typeof i.name==='string'&&Number.isInt
 function read(){const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(a)||!a.every(valid))throw Error('data');return a}
 function write(a){localStorage.setItem(KEY,JSON.stringify(a));items=a;render()}
 const LKEY='ausgabenB.limits';
-const okl=o=>o&&typeof o==='object'&&Object.entries(o).every(([k,v])=>CATS[k]&&Number.isInteger(v)&&v>=0);
+const CKEY='ausgabenB.cats';
+const okc=c=>c&&[1,2,3].includes(c.count)&&Array.isArray(c.names)&&c.names.length===3&&c.names.every(n=>typeof n==='string'&&n.length<=16);
+function saveCfg(c){localStorage.setItem(CKEY,JSON.stringify(c));cfg=c}
+const okl=o=>o&&typeof o==='object'&&Object.entries(o).every(([k,v])=>IDS.includes(k)&&Number.isInteger(v)&&v>=0);
 function saveLimits(n){localStorage.setItem(LKEY,JSON.stringify(n));limits=n;render()}
 function fail(t){$('top').textContent=t;$('msg').textContent=t;$('save').textContent='Speichern nicht verfügbar';$('save').disabled=true}
 try{
-  items=read();const l=JSON.parse(localStorage.getItem(LKEY)||'{}');if(!okl(l))throw 0;limits=l;loaded=true;
+  items=read();const l=JSON.parse(localStorage.getItem(LKEY)||'{}');if(!okl(l))throw 0;limits=l;const k=JSON.parse(localStorage.getItem(CKEY)||'null');if(k&&!okc(k))throw 0;cfg=k;loaded=true;
   col={doc:id=>({
     set:async d=>write([...read().filter(i=>i.id!==id),{id,...d}]),
     delete:async()=>write(read().filter(i=>i.id!==id))})};
@@ -296,7 +326,7 @@ try{
 }catch(x){fail('Gespeicherte Daten sind nicht lesbar. Es wird nichts überschrieben.')}
 navigator.storage?.persist?.();
 $('export').onclick=async()=>{
-  const name='ausgaben-'+iso(new Date())+'.json',file=new File([JSON.stringify({items:read(),limits})],name,{type:'application/json'});
+  const name='ausgaben-'+iso(new Date())+'.json',file=new File([JSON.stringify({items:read(),limits,cats:cfg})],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(x){}return}
   const a=el('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
 };
@@ -304,9 +334,9 @@ $('import').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f||!col)return;
   try{
-    const d=JSON.parse(await f.text()),neu=Array.isArray(d)?d:d.items,nl=d.limits;if(nl&&!okl(nl))throw 0;if(!Array.isArray(neu)||!neu.every(valid))throw 0;
+    const d=JSON.parse(await f.text()),neu=Array.isArray(d)?d:d.items,nl=d.limits;if(nl&&!okl(nl))throw 0;if(d.cats&&!okc(d.cats))throw 0;if(!Array.isArray(neu)||!neu.every(valid))throw 0;
     const m=new Map(read().map(i=>[i.id,i]));neu.forEach(i=>m.set(i.id,i));
-    write([...m.values()]);if(nl)saveLimits(nl);$('info').textContent=neu.length+' Einträge eingelesen.';
+    if(d.cats)saveCfg(d.cats);write([...m.values()]);if(nl)saveLimits(nl);$('info').textContent=neu.length+' Einträge eingelesen.';
   }catch(x){$('info').textContent='Diese Datei ist keine gültige Sicherung.'}
   $('file').value='';
 };
