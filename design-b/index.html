@@ -88,9 +88,18 @@ dialog::backdrop{background:#000c}
 .slide p{color:#c7c7cc;margin:0 0 6px}
 .slide .card{text-align:left;margin:10px 0 0;color:#c7c7cc;font-size:15px}.slide .card b{display:block;font-size:18px}
 .slide svg{max-width:100%}
-.mock{background:var(--card);border-radius:22px;padding:8px 16px 16px;text-align:left}
-.mock .seg{margin-top:10px}.mock .seg span{flex:1;text-align:center;padding:8px;border-radius:8px}.mock .seg span.on{background:#5a5a60;font-weight:600}
-.mock .field{background:#000;border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:8px}
+.mock{background:#232329;border-radius:28px;padding:10px 16px 16px;text-align:center}
+.mock .amount{font-size:34px;font-weight:700;margin:2px 0 8px}
+.mock .chips{display:flex;justify-content:center;gap:8px}.mock .chips span{padding:8px 16px;border-radius:20px;background:#ffffff10;font-weight:600}.mock .chips span.on{background:#4c9dff;color:#000}
+.mock .pills{display:flex;background:#0006;border-radius:22px;padding:4px;margin-top:10px}.mock .pills span{flex:1;padding:7px;border-radius:18px;font-weight:600}.mock .pills span.on{background:#fff;color:#000}
+.mock .field{background:#ffffff10;border-radius:16px;padding:11px 14px;margin-top:8px;text-align:left}
+.mock .save{background:var(--fg);color:#000;border-radius:24px;padding:11px;margin-top:10px;font-weight:600}
+.webapp{background:var(--card);border-radius:24px;padding:10px;text-align:left}
+.wh{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 10px;color:#8e8e93}.wh i{font-style:normal;background:var(--acc);color:#fff;border-radius:18px;padding:7px 14px;font-weight:600}
+.wrow{display:flex;align-items:center;gap:12px;background:#ffffff0d;border-radius:16px;padding:12px;margin-top:8px}.wrow img{width:38px;height:38px;border-radius:9px}
+.wrow.hl{justify-content:space-between;box-shadow:0 0 0 3px var(--acc);font-weight:600}
+.switch{width:52px;height:32px;border-radius:16px;background:#34c759;position:relative;flex:none}.switch::after{content:"";position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:14px;background:#fff}
+#backup{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 #dots{display:flex;justify-content:center;gap:6px;margin:12px 0}
 #dots i{width:8px;height:8px;border-radius:4px;background:#48484e}#dots i.on{width:22px;background:var(--fg)}
 #next2{flex:none;height:54px;border-radius:27px;background:var(--fg);color:#000;font-weight:600;width:100%}
@@ -191,7 +200,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 <dialog id="limdlg" aria-label="Kreise und Grenzen"><div class="card"><div class="head"><h2>Einstellungen</h2><button type="button" class="round soft" id="closelim" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><form id="limits" novalidate>
 <div id="catrows"></div><button type="button" class="soft" id="addcat" style="width:100%;margin:12px 0">+ Kreis hinzufügen</button>
 <div class="meta">Einträge gelöschter Kreise bleiben erhalten.</div>
-<button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form><button type="button" id="reset">Alles zurücksetzen</button></div></dialog>
+<button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form><div id="backup"><h2>Sicherung</h2><div class="meta">Die Daten liegen nur auf diesem Gerät.</div>
+<div class="two"><button type="button" id="export">Sichern</button><button type="button" id="import">Wiederherstellen</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden><div class="meta" id="info" role="status"></div></div><button type="button" id="reset">Alles zurücksetzen</button></div></dialog>
 <div class="bottom"><button type="button" id="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Übersicht</button><button type="button" id="plus" aria-label="Neue Ausgabe"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="openstats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Statistik</button></div>
 <dialog id="stats" aria-label="Statistik">
 <div class="head"><h2>Statistik</h2><button type="button" class="round glass" id="closestats" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -200,9 +211,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 <section class="card"><h2>Summe im Zeitraum</h2><div id="year" style="font-size:28px;font-weight:700"></div></section>
 <section class="card"><h2>Größte Posten im Zeitraum</h2><div id="topitems"></div></section>
 </dialog>
-<section class="card"><h2>Sicherung</h2><div class="meta">Die Daten liegen nur auf diesem Gerät.</div>
-<div class="two"><button type="button" id="export">Sichern</button><button type="button" id="import">Wiederherstellen</button></div>
-<input type="file" id="file" accept=".json,application/json" hidden><div class="meta" id="info" role="status"></div></section>
+
 <dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle">Wirklich alles zurücksetzen?</h2>
 <p>Alle Ausgaben, Kreise und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
 <button type="button" id="no" autofocus>Abbrechen</button><button type="button" id="yes">Ja, alles löschen</button></dialog>
@@ -211,15 +220,17 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 <section class="slide install" hidden><div class="toolbar"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="hl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v13c-4-1-7 0-9 2-2-2-5-3-9-2z M12 7v13"/></svg></span><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/></svg></span></div>
 <h1>Als App<br>installieren</h1><p>Tippe unten auf <b>Teilen</b> <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></p><p class="hint">Nicht da? Erst „…“ tippen.</p></section>
 <section class="slide install" hidden><div class="sheet"><div>Lesezeichen hinzufügen</div><div>Auf der Seite suchen</div><div class="hl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Zum Home-Bildschirm</div><div>Drucken</div></div>
-<h1>Zum Home-<br>Bildschirm</h1><p>Wähle <b>„Zum Home-Bildschirm“</b>, dann „Hinzufügen“. Öffne die App über das neue Symbol.</p><p class="hint">Nicht da? „Mehr anzeigen“ tippen oder Link in Safari öffnen.</p></section>
+<h1>Zum Home-<br>Bildschirm</h1><p>Wähle <b>„Zum Home-Bildschirm“</b>.</p><p class="hint">Nicht da? „Mehr anzeigen“ tippen oder Link in Safari öffnen.</p></section>
+<section class="slide install" hidden><div class="webapp"><div class="wh"><span>✕</span><i>Hinzufügen</i></div><div class="wrow"><img src="icon.png" alt="">Ausgaben</div><div class="wrow hl">Als Web-App öffnen<span class="switch"></span></div></div>
+<h1>Schalter an</h1><p><b>„Als Web-App öffnen“</b> muss an sein (grün). Dann <b>„Hinzufügen“</b>.</p><p class="hint">Danach die App über das neue Symbol öffnen.</p></section>
 <section class="slide"><svg width="220" height="220" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/><circle cx="115" cy="115" r="56" stroke="#1f3d2b"/><circle cx="115" cy="115" r="56" stroke="#5ee08c" pathLength="100" stroke-dasharray="45 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgaben<br>auf einen Blick</h1><p>Die Ringe zeigen, wie viel du diesen Monat wofür ausgegeben hast.</p></section>
 <section class="slide" hidden><svg width="180" height="180" viewBox="0 0 230 230" fill="none" stroke-width="18" aria-hidden="true"><g transform="rotate(-90 115 115)"><circle cx="115" cy="115" r="100" stroke="#0f2a4d"/><circle cx="115" cy="115" r="100" stroke="#4c9dff" pathLength="100" stroke-dasharray="80 100" stroke-linecap="round"/><circle cx="115" cy="115" r="78" stroke="#4d2410"/><circle cx="115" cy="115" r="78" stroke="#ff9a4d" pathLength="100" stroke-dasharray="60 100" stroke-linecap="round"/></g></svg><h1>Deine Ausgabenkreise</h1><p>Teile auf, wie du willst, z. B.:</p>
 <div class="card"><b style="color:#4c9dff">Allgemein</b>Essen, Miete, Versicherung</div><div class="card"><b style="color:#ff9a4d">Spaß</b>Kino, Essengehen, Hobbys</div>
 <p style="font-size:15px;margin-top:12px">Kreise hinzufügen oder löschen: Regler-Knopf oben rechts.</p></section>
-<section class="slide" hidden><div class="mock"><div class="seg"><span>Einmalig</span><span class="on">Monatlich</span></div><div class="seg"><span class="on">Allgemein</span><span>Spaß</span></div><div class="field">Miete</div><div class="field">650 €</div></div>
+<section class="slide" hidden><div class="mock"><div class="grab"></div><div class="amount">650 €</div><div class="chips"><span class="on">Allgemein</span><span>Spaß</span></div><div class="pills"><span>Einmalig</span><span class="on">Monatlich</span></div><div class="field">Miete</div><div class="save">Hinzufügen</div></div>
 <h1>Schnell eingetragen</h1><p>Neue Ausgabe: „+“ unten.<br>Monatliche Kosten zählen automatisch mit.<br>Bearbeiten/Löschen: nach links wischen.</p></section>
 <section class="slide" hidden><svg width="130" height="170" viewBox="0 0 150 190" fill="none" stroke="#5ee08c" stroke-width="8" stroke-linecap="round" aria-hidden="true"><rect x="20" y="8" width="110" height="174" rx="24"/><rect x="50" y="90" width="50" height="40" rx="8"/><path d="M60 90V75a15 15 0 0 1 30 0v15"/></svg>
-<h1>Deine Daten<br>bleiben bei dir</h1><p>Nur auf deinem Handy gespeichert. Ohne Konto.</p><div class="card"><b style="color:#5ee08c">Tipp</b>Ab und zu ganz unten „Sichern“, z. B. vor einem Handywechsel.</div></section>
+<h1>Deine Daten<br>bleiben bei dir</h1><p>Nur auf deinem Handy gespeichert. Ohne Konto.</p><div class="card"><b style="color:#5ee08c">Tipp</b>Ab und zu „Sichern“ (Regler-Knopf oben rechts), z. B. vor einem Handywechsel.</div></section>
 <div id="dots"></div><button type="button" id="next2" autofocus>Los geht’s</button>
 </dialog>
 <script>
@@ -419,9 +430,10 @@ function drawRows(){
       b.onclick=()=>{if(!d.armed){d.armed=true}else draft.splice(k,1);drawRows()};f.append(b)}
     return f}));
 }
+function fillDraft(){draft=conf().cats.map(x=>({...x,limit:money(limits[x.id])}));drawRows()}
 function openLimits(){
   if(!loaded)return;$('lmsg').textContent='';
-  draft=conf().cats.map(x=>({...x,limit:money(limits[x.id])}));drawRows();$('limdlg').showModal();
+  fillDraft();$('info').textContent='';$('limdlg').showModal();
 }
 $('addcat').onclick=()=>{
   const used=draft.map(d=>d.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;
@@ -482,7 +494,7 @@ $('file').onchange=async()=>{
     const d=JSON.parse(await f.text()),neu=Array.isArray(d)?d:d.items,nl=d.limits;if(nl&&!okl(nl))throw 0;const nc=upg(d.cats);if(nc&&!okc(nc))throw 0;if(!Array.isArray(neu)||!neu.every(valid))throw 0;
     const m=new Map(read().map(i=>[i.id,i]));neu.forEach(i=>m.set(i.id,i));
     if(nc)saveCfg(nc);
-    else if(cfg&&neu.some(i=>i.cat==='fun'||i.cat==='must'))saveCfg({cats:[...cfg.cats.map(x=>LEGACY.find(l=>l.id===x.id&&!x.name)||x),...LEGACY.filter(l=>!cfg.cats.some(x=>x.id===l.id))]});write([...m.values()]);if(nl)saveLimits(nl);$('info').textContent=neu.length+' Einträge eingelesen.';
+    else if(cfg&&neu.some(i=>i.cat==='fun'||i.cat==='must'))saveCfg({cats:[...cfg.cats.map(x=>LEGACY.find(l=>l.id===x.id&&!x.name)||x),...LEGACY.filter(l=>!cfg.cats.some(x=>x.id===l.id))]});write([...m.values()]);if(nl)saveLimits(nl);fillDraft();$('info').textContent=neu.length+' Einträge eingelesen.';
   }catch(x){$('info').textContent='Diese Datei ist keine gültige Sicherung.'}
   $('file').value='';
 };
@@ -507,7 +519,7 @@ function intro(){
   $('dots').replaceChildren(...slides.map(()=>el('i')));
   showSlide(0);$('intro').showModal();
 }
-$('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(0):$('intro').close();
+$('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
 $('intro').oncancel=e=>e.preventDefault();
 $('skip').onclick=()=>$('intro').close();
 $('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(seen,'1');intro()}catch(x){}};
