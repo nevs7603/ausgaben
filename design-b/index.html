@@ -231,6 +231,16 @@ button{-webkit-tap-highlight-color:transparent}
 .sw .what .line{display:flex;align-items:center;gap:8px;min-width:0}.sw .what .line b{min-width:0}
 .tag{flex:none;font-size:11px;font-weight:700;color:#c9a8ff;background:#b58cff2e;border-radius:8px;padding:1px 7px;overflow:hidden;white-space:nowrap;max-width:calc(90px*(1 - var(--p)));padding-inline:calc(7px*(1 - var(--p)));opacity:calc(1 - var(--p));transition:max-width .2s,opacity .2s,padding .2s}
 .sw.drag .tag{transition:none}
+
+/* Kategorie-Fenster */
+#catdlg{height:fit-content;max-height:92%;margin:auto auto 0;border-radius:34px 34px 0 0;background:#232329;padding:16px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+#catdlg.closing::backdrop{animation:fadeout .32s ease-out forwards}
+#catdlg[open]::backdrop{animation:fadein .4s ease-out}
+#catdlg.closing[open]::backdrop{animation:fadeout .32s ease-out forwards}
+.cathead{display:flex;justify-content:space-between;align-items:center;gap:12px}.cathead h2{margin:0;font-size:28px;overflow-wrap:anywhere}.cathead button{flex:none}
+.catwrap{position:relative;width:220px;margin:8px auto 0}.catwrap svg{display:block;width:100%}
+.catwrap div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.catwrap b{font-weight:700}.catwrap span{color:var(--mut);font-size:15px}
+#catleft{text-align:center;color:var(--mut);margin:8px 0 4px}#catleft.bad{color:var(--bad);font-weight:600}
 </style>
 </head>
 <body>
@@ -275,6 +285,11 @@ button{-webkit-tap-highlight-color:transparent}
 <dialog id="confirm" aria-labelledby="ctitle"><h2 id="ctitle">Wirklich alles zurücksetzen?</h2>
 <p>Alle Ausgaben, Kreise und Grenzen auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
 <button type="button" id="no" autofocus>Abbrechen</button><button type="button" id="yes">Ja, alles löschen</button></dialog>
+<dialog id="catdlg" aria-labelledby="catname">
+<div class="cathead"><h2 id="catname"></h2><button type="button" class="round glass" id="catclose" aria-label="Schließen" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="catwrap"><svg viewBox="0 0 250 250" fill="none" aria-hidden="true"><g id="catring" transform="rotate(-90 125 125)"></g></svg><div><b id="catsum"></b><span id="catof"></span></div></div>
+<div id="catleft"></div>
+<h2 class="sec">Buchungen</h2><section class="card"><div id="catlist"></div></section></dialog>
 <dialog id="series" aria-labelledby="stitle"><h2 id="stitle">Monatliche Ausgabe löschen?</h2>
 <p>Sie wird in allen Monaten entfernt, auch in vergangenen.</p>
 <button type="button" id="sno" autofocus>Abbrechen</button><button type="button" id="syes">Ja, löschen</button></dialog>
@@ -367,7 +382,7 @@ function budgets(){
     const share=l==null?0:l?Math.min(100,u/l*100):u?100:0,r=115-k*step;
     $('rings').append(circle(r,w,color));if(share)$('rings').append(circle(r,w,color,share));
     const name=el('span','',catName(x.id));name.style.color=color;name.style.fontSize='13px';name.style.overflowWrap='anywhere';
-    b.type='button';b.onclick=openLimits;
+    b.type='button';b.onclick=()=>openCat(x.id);
     b.append(name,el('b','',eur(u)),el('small','',l==null?'keine Grenze':over?eur(u-l)+' drüber':'von '+eur(l)));
     if(l!=null){const t=el('span','bart'),f=el('i');f.style.width=share+'%';f.style.background=over?'var(--bad)':color;t.append(f);b.append(t)}
     return b}));
@@ -379,12 +394,12 @@ let opened=null;
 const ICON={edit:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',del:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
 /* ohne Namen steht der Kreis in der Liste */
 const title=i=>i.name||catName(conf().cats.length===1?conf().cats[0].id:i.cat)||'Ausgabe';
-function row(it,dateText,actions,list,tag){
+function row(it,dateText,actions,list,tag,noCat){
   const r=el('div','row sw'),f=el('div','front'),a=conf().cats;
   const c=a.find(x=>x.id===(a.length===1?a[0].id:it.cat)),color=c?PAL[c.c%PAL.length]:'#a1a1a8';
   const av=el('span','av',[...title(it).trim()][0]?.toUpperCase()||'?');av.style.color=color;av.style.background=color+'26';
   const w=el('div','what');const line=el('div','line');line.append(el('b','',title(it)));if(tag)line.append(el('span','tag',tag));w.append(line);
-  const meta=[a.length>1?catName(it.cat):'',dateText].filter(Boolean).join(' · ');if(meta)w.append(el('span','meta',meta));
+  const meta=[a.length>1&&!noCat?catName(it.cat):'',dateText].filter(Boolean).join(' · ');if(meta)w.append(el('span','meta',meta));
   f.append(av,w,el('span','amt',eur(it.cents)));r.append(f);
   if(!actions)return r;
   const key=list+it.id,acts=el('div','acts');r.classList.add('swipe');if(opened===key)r.classList.add('shown');
@@ -422,6 +437,7 @@ function render(){
     :from.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' – '+to.toLocaleDateString('de-DE');
   if(!loaded)return;
   budgets();
+  if($('catdlg').open)drawCat();
   const booked=items.flatMap(it=>hits(it,from,to).map(d=>({it,d}))).sort((a,b)=>b.d.localeCompare(a.d));
   const total=t=>booked.filter(x=>x.it.type===t).reduce((s,x)=>s+x.it.cents,0);
   $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
@@ -434,6 +450,34 @@ function render(){
   $('nfixed').textContent=fx.length;
   if(!fx.length)$('fixed').append(el('div','meta','Noch keine.'));
 }
+/* Fenster je Kategorie: Ring und Buchungen des gewählten Monats */
+let shownCat=null;
+function drawCat(){
+  const x=conf().cats.find(c=>c.id===shownCat);if(!x)return;
+  const[from,to]=range('month',anchor),color=PAL[x.c%PAL.length],l=limits[x.id];
+  const booked=items.filter(i=>slot(i)===x.id).flatMap(it=>hits(it,from,to).map(d=>({it,d}))).sort((a,b)=>b.d.localeCompare(a.d));
+  const u=booked.reduce((s,b)=>s+b.it.cents,0),over=l!=null&&u>l,share=l==null?0:l?Math.min(100,u/l*100):u?100:0;
+  $('catname').textContent=catName(x.id);$('catname').style.color=color;
+  $('catring').replaceChildren(circle(104,22,color));if(share)$('catring').append(circle(104,22,over?'var(--bad)':color,share));
+  $('catsum').textContent=eur(u);$('catsum').style.fontSize=$('catsum').textContent.length>11?'22px':'30px';
+  $('catof').textContent=l==null?'ausgegeben':'von '+eur(l);
+  $('catleft').textContent=l==null?'Keine Grenze gesetzt':over?eur(u-l)+' drüber':'noch '+eur(l-u)+' übrig';
+  $('catleft').classList.toggle('bad',over);
+  $('catlist').replaceChildren(...booked.map(b=>row(b.it,de(b.d),true,'c',b.it.type==='monthly'?'monatlich':'',true)));
+  if(!booked.length)$('catlist').append(el('div','meta','Keine Ausgaben.'));
+}
+function openCat(id){
+  shownCat=id;opened=null;drawCat();const d=$('catdlg');d.showModal();d.scrollTop=0;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:420,easing:'cubic-bezier(.32,.72,0,1)'});
+}
+function closeCat(){
+  const d=$('catdlg');if(!d.open||d.classList.contains('closing'))return;d.classList.add('closing');
+  const a=d.animate([{transform:'translateY(0)'},{transform:'translateY(100%)'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:320,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  a.onfinish=()=>{d.close();d.classList.remove('closing');a.cancel();shownCat=null;opened=null;render()};
+}
+$('catclose').onclick=closeCat;
+$('catdlg').oncancel=e=>{e.preventDefault();closeCat()};
+$('catdlg').onclick=e=>{if(e.target===$('catdlg')&&e.clientY<$('catdlg').getBoundingClientRect().top)closeCat()};
 function setType(t){
   type=t;
   for(const b of $('type').children)b.setAttribute('aria-pressed',b.dataset.t===t);
