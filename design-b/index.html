@@ -193,6 +193,13 @@ button{-webkit-tap-highlight-color:transparent}
 .sw .what{margin-right:12px}
 .sw .acts{opacity:var(--p);transition:opacity .2s}
 .sw.drag .front,.sw.drag .av,.sw.drag .acts{transition:none}
+
+/* Blatt gleitet beim Öffnen weich nach oben (kurzer Weg, damit iOS die Tastatur richtig ausrichtet) */
+#add[open]{animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
+#add[open]::backdrop{animation:fadein .36s ease-out}
+@keyframes sheetup{from{transform:translateY(70px);opacity:0}}
+@keyframes fadein{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#add[open],#add[open]::backdrop{animation:none}}
 </style>
 </head>
 <body>
@@ -399,11 +406,13 @@ $('amount').oninput=fit;
 {const d=$('add');let y0=null,dy=0,t0=0;
 d.addEventListener('touchstart',e=>{y0=null;
   if(e.touches.length!==1||d.scrollTop>0||e.target.closest('input,button,label'))return;
-  y0=e.touches[0].clientY;dy=0;t0=e.timeStamp;d.style.transition='none'},{passive:true});
-d.addEventListener('touchmove',e=>{if(y0==null)return;e.preventDefault();dy=Math.max(0,e.touches[0].clientY-y0);
-  if(dy>4&&document.activeElement?.tagName==='INPUT')document.activeElement.blur();d.style.transform='translateY('+dy+'px)'},{passive:false});
+  if(e.touches[0].clientY<d.getBoundingClientRect().top)return; /* Hintergrund: normaler Tipp */
+  e.preventDefault(); /* Fokus bleibt im Feld: Tastatur und Cursor bleiben beim Ziehen */
+  y0=e.touches[0].clientY;dy=0;t0=e.timeStamp;d.style.transition='none'},{passive:false});
+d.addEventListener('mousedown',e=>{if(!e.target.closest('input,button,label'))e.preventDefault()});
+d.addEventListener('touchmove',e=>{if(y0==null)return;e.preventDefault();dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform='translateY('+dy+'px)'},{passive:false});
 const end=e=>{if(y0==null)return;y0=null;d.style.transition='transform .2s ease-out';
-  if(e.type==='touchend'&&(dy>100||(dy>30&&e.timeStamp-t0<250))){d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transform=d.style.transition=''},200)}
+  if(e.type==='touchend'&&(dy>100||(dy>30&&e.timeStamp-t0<250))){if(d.contains(document.activeElement))document.activeElement.blur();d.style.transform='translateY(100%)';setTimeout(()=>{d.close();d.style.transform=d.style.transition=''},200)}
   else d.style.transform=''};
 d.addEventListener('touchend',end);d.addEventListener('touchcancel',end);
 /* Tippen auf den abgedunkelten Bereich darüber schließt auch */
