@@ -241,13 +241,28 @@ button{-webkit-tap-highlight-color:transparent}
 .catwrap{position:relative;width:220px;margin:8px auto 0}.catwrap svg{display:block;width:100%}
 .catwrap div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.catwrap b{font-weight:700}.catwrap span{color:var(--mut);font-size:15px}
 #catleft{text-align:center;color:var(--mut);margin:8px 0 4px}#catleft.bad{color:var(--bad);font-weight:600}
+
+/* Einkommensbalken neben dem Kreis (nur mit eingetragenem Einkommen) */
+.hero{display:flex;justify-content:center;align-items:center;gap:14px;margin:6px 0 4px}
+.hero .ring{margin:0;flex:0 1 250px;width:auto;height:auto;aspect-ratio:1;min-width:0}.hero .ring svg{display:block;width:100%;height:100%}
+#income{flex:none;min-width:72px;display:flex;flex-direction:column;align-items:center}#income[hidden]{display:none}
+.track,.demo{position:relative;width:26px;height:200px;border-radius:13px;background:#ffffff14;overflow:hidden}
+.track i,.demo i{position:absolute;left:0;right:0;bottom:0}
+.track i{height:0;transition:height .5s,background-color .5s}
+.track.minus{background:#ff5a5f33;box-shadow:inset 0 0 0 2px #ff5a5f}
+#left{margin-top:8px;font-size:15px;white-space:nowrap}#income span{color:var(--mut);font-size:12px}
+#incomehead{margin:22px 0 4px}#incomelabel{margin-bottom:16px}
+.demo{margin:12px auto 0}.demo i{height:60%;background:#46d17a}
+.slide .card.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pay input{flex:1;min-width:0;background:none;border:0;padding:0;margin:0;text-align:right;font-size:22px;font-weight:700}.pay b{display:inline!important;font-size:22px!important}
 </style>
 </head>
 <body>
 <div class="top1"><h1 id="month"></h1><button type="button" class="round glass" id="editlimits" aria-label="Kreise und Grenzen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
 <div class="nav glass"><button id="prev" aria-label="Zurück"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="period" style="font-size:16px"></button><button id="next" aria-label="Weiter"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-<div class="ring"><svg id="rings" width="250" height="250" viewBox="0 0 250 250" fill="none" aria-hidden="true"></svg>
+<div class="hero"><div class="ring"><svg id="rings" width="250" height="250" viewBox="0 0 250 250" fill="none" aria-hidden="true"></svg>
 <div class="center"><b id="sum">–</b><span class="sub">ausgegeben</span></div></div>
+<div id="income" hidden><div class="track"><i id="fill"></i></div><b id="left"></b><span>übrig</span></div></div>
 <div class="sub" id="split"></div><div class="sub" id="budgettitle" style="margin:6px 0" hidden></div>
 <div class="tiles" id="budgets"></div><div id="top" role="alert"></div>
 
@@ -270,6 +285,7 @@ button{-webkit-tap-highlight-color:transparent}
 <dialog id="limdlg" aria-label="Kreise und Grenzen"><div class="card"><div class="head"><h2>Einstellungen</h2><button type="button" class="round soft" id="closelim" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><form id="limits" novalidate>
 <div id="catrows"></div><button type="button" class="soft" id="addcat" style="width:100%;margin:12px 0">+ Kreis hinzufügen</button>
 <div class="meta">Einträge gelöschter Kreise bleiben erhalten.</div>
+<h2 id="incomehead">Einkommen</h2><label id="incomelabel">Optional<input id="incomeinput" inputmode="decimal" autocomplete="off"></label>
 <button class="primary">Speichern</button><div id="lmsg" class="meta" role="alert"></div></form><div id="backup"><h2>Sicherung</h2><div class="meta">Die Daten liegen nur auf diesem Gerät.</div>
 <div class="two"><button type="button" id="export">Sichern</button><span class="pick"><button type="button" id="import" tabindex="-1" aria-hidden="true">Wiederherstellen</button><input type="file" id="file" accept=".json,application/json" aria-label="Wiederherstellen"></span></div>
 <div class="meta" id="info" role="status"></div></div><button type="button" id="reset">Alles zurücksetzen</button></div></dialog>
@@ -308,6 +324,8 @@ button{-webkit-tap-highlight-color:transparent}
 <p style="font-size:15px;margin-top:12px">Kreise hinzufügen oder löschen: Regler-Knopf oben rechts.</p></section>
 <section class="slide" hidden><div class="mock"><div class="grab"></div><div class="amount">650 €</div><div class="chips"><span class="on">Allgemein</span><span>Spaß</span></div><div class="pills"><span>Einmalig</span><span class="on">Monatlich</span></div><div class="field">Miete</div><div class="save">Hinzufügen</div></div>
 <h1>Schnell eingetragen</h1><p>Neue Ausgabe: „+“ unten.<br>Monatliche Kosten zählen automatisch mit.<br>Bearbeiten/Löschen: nach links wischen.</p></section>
+<section class="slide" hidden><div class="demo"><i></i></div>
+<h1>Dein Einkommen</h1><p>Sieh, was vom Monat übrig bleibt.</p><label class="card pay">Pro Monat<input id="incomeslide" inputmode="decimal" autocomplete="off" placeholder="0"><b>€</b></label><p class="hint" id="incomehint">Optional</p></section>
 <section class="slide" hidden><svg width="130" height="170" viewBox="0 0 150 190" fill="none" stroke="#5ee08c" stroke-width="8" stroke-linecap="round" aria-hidden="true"><rect x="20" y="8" width="110" height="174" rx="24"/><rect x="50" y="90" width="50" height="40" rx="8"/><path d="M60 90V75a15 15 0 0 1 30 0v15"/></svg>
 <h1>Deine Daten<br>bleiben bei dir</h1><p>Nur auf deinem Handy gespeichert. Ohne Konto.</p><div class="card"><b style="color:#5ee08c">Tipp</b>Ab und zu „Sichern“ (Regler-Knopf oben rechts), z. B. vor einem Handywechsel.</div></section>
 </div></div>
@@ -431,6 +449,19 @@ function row(it,dateText,actions,list,tag,noCat){
   f.onkeydown=v=>{if(v.key==='Enter')toggle(!r.classList.contains('shown'))};
   return r;
 }
+/* grün bis 60 % verbraucht, fließend zu orange bei 80 %, fließend zu rot bei 100 % */
+function tone(used){
+  const S=[[0,[70,209,122]],[.6,[70,209,122]],[.8,[255,159,67]],[1,[255,90,95]]],u=Math.max(0,Math.min(1,used));
+  const k=S.findIndex((x,i)=>i&&u<=x[0]),[a,c]=S[k-1],[b,d]=S[k],t=(u-a)/(b-a);
+  return'rgb('+c.map((v,i)=>Math.round(v+(d[i]-v)*t))+')';
+}
+function drawIncome(spent){
+  $('income').hidden=!income;if(!income)return;
+  const left=income-spent,color=tone(spent/income),text=eur(left).replace(/,00(?=\s)/,'');
+  document.querySelector('.track').classList.toggle('minus',left<0);
+  $('fill').style.height=Math.max(0,left/income*100)+'%';$('fill').style.backgroundColor=color;
+  $('left').textContent=text;$('left').style.color=color;$('left').style.fontSize=text.length>9?'13px':'15px';
+}
 function render(){
   const[from,to]=range(view,anchor);
   $('period').textContent=view==='month'?from.toLocaleDateString('de-DE',{month:'long',year:'numeric'})
@@ -441,6 +472,7 @@ function render(){
   const booked=items.flatMap(it=>hits(it,from,to).map(d=>({it,d}))).sort((a,b)=>b.d.localeCompare(a.d));
   const total=t=>booked.filter(x=>x.it.type===t).reduce((s,x)=>s+x.it.cents,0);
   $('sum').textContent=eur(total('once')+total('monthly'));$('sum').style.fontSize=$('sum').textContent.length>11?'18px':'22px';
+  drawIncome(total('once')+total('monthly'));
   $('split').textContent='Einmalig '+eur(total('once'))+' · Monatlich '+eur(total('monthly'));
   $('list').replaceChildren(...booked.map(x=>row(x.it,de(x.d),true,'l',x.it.type==='monthly'?'monatlich':'')));
   $('nlist').textContent=booked.length;
@@ -580,7 +612,7 @@ function drawRows(){
 function fillDraft(){draft=conf().cats.map(x=>({...x,limit:money(limits[x.id])}));drawRows()}
 function openLimits(){
   if(!loaded)return;$('lmsg').textContent='';
-  fillDraft();$('info').textContent='';$('limdlg').showModal();
+  fillDraft();$('incomeinput').value=income?money(income):'';$('info').textContent='';$('limdlg').showModal();
 }
 $('addcat').onclick=()=>{
   const used=draft.map(d=>d.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;
@@ -596,7 +628,9 @@ $('limits').onsubmit=async ev=>{
   ev.preventDefault();const n={};
   for(const[k,d]of draft.entries()){const v=d.limit.trim();if(!v)continue;const c=cents(v);
     if(!(c>=0)){$('lmsg').textContent=(d.name.trim()||defName(k,draft.length))+': Bitte einen Betrag wie 500 eingeben.';return}n[d.id]=c}
-  try{saveCfg({cats:draft.map(d=>({id:d.id,name:d.name.trim(),c:d.c}))});await saveLimits(n);$('limdlg').close()}catch(x){$('lmsg').textContent='Nicht gespeichert.'}
+  const pay=readIncome($('incomeinput').value);
+  if(!(pay>=0)){$('lmsg').textContent='Einkommen: Bitte einen Betrag wie 2000 eingeben.';return}
+  try{saveIncome(pay);saveCfg({cats:draft.map(d=>({id:d.id,name:d.name.trim(),c:d.c}))});await saveLimits(n);$('limdlg').close()}catch(x){$('lmsg').textContent='Nicht gespeichert.'}
 };
 $('type').onclick=e=>{if(e.target.dataset.t)setType(e.target.dataset.t)};
 function step(n){
@@ -612,6 +646,11 @@ const valid=i=>i&&typeof i.id==='string'&&typeof i.name==='string'&&Number.isInt
 function read(){const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(a)||!a.every(valid))throw Error('data');return a}
 function write(a){localStorage.setItem(KEY,JSON.stringify(a));items=a;render()}
 const LKEY='ausgabenB.limits';
+const IKEY='ausgabenB.income';
+let income=Number(localStorage.getItem(IKEY))||0;
+function saveIncome(c){if(c>0)localStorage.setItem(IKEY,c);else localStorage.removeItem(IKEY);income=c>0?c:0;render()}
+/* leer oder 0 = kein Balken; NaN = ungültig */
+const readIncome=v=>v.trim()?cents(v):0;
 const CKEY='ausgabenB.cats';
 const okid=v=>typeof v==='string'&&/^[a-z0-9]{1,30}$/.test(v)&&v!=='none';
 const okc=c=>c&&Array.isArray(c.cats)&&c.cats.length>0&&c.cats.every(x=>x&&okid(x.id)&&typeof x.name==='string'&&x.name.length<=16&&Number.isInteger(x.c)&&x.c>=0);
@@ -630,7 +669,7 @@ try{
 }catch(x){fail('Gespeicherte Daten sind nicht lesbar. Es wird nichts überschrieben.')}
 navigator.storage?.persist?.();
 $('export').onclick=async()=>{
-  const name='ausgaben-'+iso(new Date())+'.json',file=new File([JSON.stringify({items:read(),limits,cats:cfg})],name,{type:'application/json'});
+  const name='ausgaben-'+iso(new Date())+'.json',file=new File([JSON.stringify({items:read(),limits,cats:cfg,income})],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(x){if(x.name==='AbortError')return}}
   const a=el('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
 };
@@ -640,7 +679,7 @@ $('file').onchange=async()=>{
     const d=JSON.parse(await f.text()),neu=Array.isArray(d)?d:d.items,nl=d.limits;if(nl&&!okl(nl))throw 0;const nc=upg(d.cats);if(nc&&!okc(nc))throw 0;if(!Array.isArray(neu)||!neu.every(valid))throw 0;
     const m=new Map(read().map(i=>[i.id,i]));neu.forEach(i=>m.set(i.id,i));
     if(nc)saveCfg(nc);
-    else if(cfg&&neu.some(i=>i.cat==='fun'||i.cat==='must'))saveCfg({cats:[...cfg.cats.map(x=>LEGACY.find(l=>l.id===x.id&&!x.name)||x),...LEGACY.filter(l=>!cfg.cats.some(x=>x.id===l.id))]});write([...m.values()]);if(nl)saveLimits(nl);fillDraft();$('info').textContent=neu.length+' Einträge eingelesen.';
+    else if(cfg&&neu.some(i=>i.cat==='fun'||i.cat==='must'))saveCfg({cats:[...cfg.cats.map(x=>LEGACY.find(l=>l.id===x.id&&!x.name)||x),...LEGACY.filter(l=>!cfg.cats.some(x=>x.id===l.id))]});write([...m.values()]);if(nl)saveLimits(nl);if(Number.isInteger(d.income)&&d.income>0){saveIncome(d.income);$('incomeinput').value=money(income)}fillDraft();$('info').textContent=neu.length+' Einträge eingelesen.';
   }catch(x){$('info').textContent='Diese Datei ist keine gültige Sicherung.'}
   $('file').value='';
 };
@@ -650,11 +689,17 @@ const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').
 const all=[...document.querySelectorAll('.slide')];let slides=[],page=0,seen='';
 function mark(n){
   page=n;
+  if(document.activeElement===$('incomeslide'))$('incomeslide').blur();
   [...$('dots').children].forEach((x,k)=>x.className=k===n?'on':'');
   const last=n===slides.length-1,inst=seen==='ausgabenB.install';
   $('next2').textContent=inst?(last?'Zurück':'Weiter'):last?'App starten':n===0?'Los geht’s':'Weiter';
   $('skip').style.visibility=last||inst?'hidden':'';
 }
+$('incomeslide').oninput=()=>{
+  const c=readIncome($('incomeslide').value);
+  $('incomehint').textContent=c>=0?'Optional':'Bitte einen Betrag wie 2000 eingeben.';
+  if(c>=0)saveIncome(c);
+};
 function showSlide(n){mark(n);$('view').scrollTo({left:n*$('view').clientWidth,behavior:'smooth'})}
 /* Wischen erledigt der Browser selbst (Scroll-Einrasten): flüssig, auch in Safari */
 $('view').addEventListener('scroll',()=>{const w=$('view').clientWidth,n=Math.round($('view').scrollLeft/w);if(w&&n!==page&&n>=0&&n<slides.length)mark(n)},{passive:true});
@@ -667,6 +712,7 @@ function intro(){
   slides=all.filter(x=>x.classList.contains('install')===inst);
   $('dots').replaceChildren(...slides.map(()=>el('i')));
   for(const x of all)x.hidden=!slides.includes(x);
+  $('incomeslide').value=income?money(income):'';
   $('intro').showModal();mark(0);$('view').scrollLeft=0;
 }
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
@@ -677,7 +723,7 @@ try{intro()}catch(x){}
 $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
 $('sno').onclick=()=>$('series').close();
-$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY])localStorage.removeItem(k);location.reload()};
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,IKEY])localStorage.removeItem(k);location.reload()};
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
