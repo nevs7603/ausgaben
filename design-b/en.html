@@ -292,6 +292,7 @@ body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-rep
 #circ .primary{width:100%;margin-top:14px;min-height:50px;border-radius:25px;font-weight:600}
 #circdel{width:100%;margin-top:10px;min-height:48px;border-radius:24px;background:#ff5a5f22;color:var(--bad);font-weight:600}
 #circnote{text-align:center;margin-top:8px}
+#circcancel{width:100%;margin-top:10px;min-height:48px;border-radius:24px;background:#ffffff14;font-weight:600}
 .flags{display:flex;justify-content:center;gap:14px}.flags button{padding:0 6px;display:flex;align-items:center;opacity:.4}.flags svg{width:39px;height:26px;border-radius:5px;display:block}
 .flags button[aria-pressed=true]{opacity:1}.flags button[aria-pressed=true] svg{box-shadow:0 0 0 2px #fff}
 #setflags{gap:4px;flex:none}#setflags svg{width:30px;height:20px}#intro .flags{flex:none;margin-top:8px}
@@ -335,7 +336,7 @@ body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-rep
 <label><span>Grenze pro Monat in € (optional)</span><input id="circlimit" inputmode="decimal" autocomplete="off"></label>
 <div class="meta" id="circmsg" role="alert"></div>
 <button type="button" class="primary" id="circdone" autofocus>Fertig</button>
-<button type="button" id="circdel">Kategorie löschen</button><div class="meta" id="circnote">Einträge gelöschter Kategorien bleiben erhalten.</div></dialog>
+<button type="button" id="circcancel" hidden>Abbrechen</button><button type="button" id="circdel">Kategorie löschen</button><div class="meta" id="circnote">Einträge gelöschter Kategorien bleiben erhalten.</div></dialog>
 <div class="bottom"><button type="button" id="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Übersicht</button><button type="button" id="plus" aria-label="Neue Ausgabe"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="openstats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Statistik</button></div>
 <dialog id="stats" aria-label="Statistik">
 <div class="head"><h2>Statistik</h2><button type="button" class="round glass" id="closestats" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -682,33 +683,44 @@ function drawSettings(){
 }
 function openLimits(){if(!loaded)return;$('lmsg').textContent='';$('info').textContent='';drawSettings();$('limdlg').showModal();$('limdlg').scrollTop=0}
 const storeCats=cats=>{saveCfg({cats:cats.map(x=>({id:x.id,name:x.name,c:x.c}))});render()};
+/* neue Kategorie ist nur ein Entwurf; gespeichert wird erst mit „Fertig“ */
+let neu=null;
+const catList=()=>neu?[...conf().cats,neu]:conf().cats;
 function addCircle(){
-  const a=conf().cats,used=a.map(x=>x.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;
-  const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  storeCats([...a,{id,name:'',c:c%PAL.length}]);drawSettings();openCircle(id);
+  const used=conf().cats.map(x=>x.c);let c=0;while(used.includes(c)&&c<PAL.length)c++;
+  neu={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'',c:c%PAL.length};openCircle(neu.id);
 }
 function drawCircHead(){
-  const a=conf().cats,k=a.findIndex(x=>x.id===circId);
+  const a=catList(),k=a.findIndex(x=>x.id===circId);
   $('circtitle').textContent=a[k].name||defName(k,a.length);$('circtitle').style.color=PAL[a[k].c%PAL.length];
   $('circname').placeholder=defName(k,a.length);
 }
 function openCircle(id){
-  circId=id;armedDel=false;const x=conf().cats.find(c=>c.id===id);
+  circId=id;armedDel=false;const x=catList().find(c=>c.id===id);
   $('circname').value=x.name;$('circlimit').value=limits[id]!=null?money(limits[id]):'';$('circmsg').textContent='';
-  $('circdel').textContent=t('Kategorie löschen');$('circdel').hidden=$('circnote').hidden=conf().cats.length<2;
+  $('circdel').textContent=t('Kategorie löschen');$('circdel').hidden=$('circnote').hidden=!!neu||conf().cats.length<2;$('circcancel').hidden=!neu;
   drawCircHead();$('circ').showModal();
 }
-$('circname').oninput=()=>{storeCats(conf().cats.map(x=>x.id===circId?{...x,name:$('circname').value.trim()}:x));drawCircHead();drawSettings()};
+$('circname').oninput=()=>{if(neu){neu.name=$('circname').value.trim();drawCircHead();return}storeCats(conf().cats.map(x=>x.id===circId?{...x,name:$('circname').value.trim()}:x));drawCircHead();drawSettings()};
 $('circlimit').oninput=()=>{
   const v=$('circlimit').value.trim(),n={...limits};
   if(v){const c=cents(v);if(!(c>=0)){$('circmsg').textContent=t('Bitte einen Betrag wie 500 eingeben.');return}n[circId]=c}else delete n[circId];
-  $('circmsg').textContent='';saveLimits(n);drawSettings();
+  $('circmsg').textContent='';if(!neu){saveLimits(n);drawSettings()}
 };
 $('circdel').onclick=()=>{
   if(!armedDel){armedDel=true;$('circdel').textContent=t('Wirklich löschen?');return}
   const n={...limits};delete n[circId];storeCats(conf().cats.filter(x=>x.id!==circId));saveLimits(n);$('circ').close();drawSettings();
 };
-$('circdone').onclick=$('circclose').onclick=()=>$('circ').close();
+$('circclose').onclick=$('circcancel').onclick=()=>$('circ').close();
+$('circ').addEventListener('close',()=>neu=null);
+$('circdone').onclick=()=>{
+  if(neu){
+    const v=$('circlimit').value.trim(),c=v?cents(v):null;
+    if(v&&!(c>=0)){$('circmsg').textContent=t('Bitte einen Betrag wie 500 eingeben.');return}
+    storeCats([...conf().cats,neu]);if(v)saveLimits({...limits,[neu.id]:c});neu=null;drawSettings();
+  }
+  $('circ').close();
+};
 $('incomeinput').onfocus=()=>{$('incomeinput').value=income?money(income).replace(/[.,]00$/,''):'';fitPay();setTimeout(()=>$('incomeinput').select(),0)};
 $('incomeinput').oninput=()=>{fitPay();const c=readIncome($('incomeinput').value);
   $('lmsg').textContent=c>=0?'':t('Bitte einen Betrag wie 2000 eingeben.');if(c>=0)saveIncome(c)};
