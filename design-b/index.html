@@ -735,6 +735,9 @@ $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
 $('sno').onclick=()=>$('series').close();
 $('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,IKEY,CATLAST])localStorage.removeItem(k);location.reload()};
+/* iOS kennt nur EINE Farbe für den Bereich über und unter der Seite: oben (auch beim Runterziehen) blau, sonst schwarz */
+const edge=()=>document.documentElement.style.backgroundColor=scrollY>0?'#000':'#0d1b31';
+addEventListener('scroll',edge,{passive:true});edge();
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
