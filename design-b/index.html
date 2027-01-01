@@ -568,7 +568,7 @@ $('form').onsubmit=async ev=>{
   const data={name,cents:c,type,date,end,cat:picked};
   try{
     const ref=editing?col.doc(editing):col.doc(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
-    await ref.set(data);reset();$('add').close();
+    await ref.set(data);if(!editing)try{localStorage.setItem(CATLAST,picked)}catch(x){}reset();$('add').close();
   }catch(x){$('msg').textContent='Nicht gespeichert. Prüf die Verbindung und tippe erneut.'}
   $('save').disabled=false;
 };
@@ -622,7 +622,8 @@ $('addcat').onclick=()=>{
 $('editlimits').onclick=openLimits;
 $('home').onclick=()=>{anchor=new Date();render();scrollTo({top:0,behavior:'smooth'})};
 $('closelim').onclick=()=>$('limdlg').close();
-$('plus').onclick=()=>{reset();setType('once');$('msg').textContent='';openSheet()};
+/* neue Ausgabe: Kategorie der letzten Buchung ist vorausgewählt, falls es sie noch gibt */
+$('plus').onclick=()=>{reset();const last=localStorage.getItem(CATLAST);if(conf().cats.some(x=>x.id===last))setCat(last);setType('once');$('msg').textContent='';openSheet()};
 $('add').onclose=()=>{reset();$('msg').textContent=''};
 $('limits').onsubmit=async ev=>{
   ev.preventDefault();const n={};
@@ -647,6 +648,7 @@ function read(){const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.is
 function write(a){localStorage.setItem(KEY,JSON.stringify(a));items=a;render()}
 const LKEY='ausgabenB.limits';
 const IKEY='ausgabenB.income';
+const CATLAST='ausgabenB.lastcat';
 let income=Number(localStorage.getItem(IKEY))||0;
 function saveIncome(c){if(c>0)localStorage.setItem(IKEY,c);else localStorage.removeItem(IKEY);income=c>0?c:0;render()}
 /* leer oder 0 = kein Balken; NaN = ungültig */
@@ -723,7 +725,7 @@ try{intro()}catch(x){}
 $('reset').onclick=()=>$('confirm').showModal();
 $('no').onclick=()=>$('confirm').close();
 $('sno').onclick=()=>$('series').close();
-$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,IKEY])localStorage.removeItem(k);location.reload()};
+$('yes').onclick=()=>{for(const k of[KEY,LKEY,CKEY,IKEY,CATLAST])localStorage.removeItem(k);location.reload()};
 /* Zoomen mit zwei Fingern sperren (iOS ignoriert die Angabe im viewport) */
 for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
