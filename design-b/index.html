@@ -171,6 +171,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .sheet{background:var(--card);border-radius:24px;padding:8px;margin-top:20px;text-align:left}
 .sheet div{display:flex;align-items:center;gap:12px;padding:13px 14px;color:#8e8e93}
 .sheet .hl{background:var(--acc);color:#fff;font-weight:600;border-radius:16px;box-shadow:0 0 0 5px #4c9dff40}
+#intro,#intro .slide{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -520,6 +521,14 @@ function intro(){
   showSlide(0);$('intro').showModal();
 }
 $('next2').onclick=()=>page<slides.length-1?showSlide(page+1):seen==='ausgabenB.install'?showSlide(page-1):$('intro').close();
+/* Slides auch durch Wischen wechseln */
+let sx=null,sy=0;
+$('intro').addEventListener('touchstart',e=>{sx=e.touches.length===1?e.touches[0].clientX:null;sy=e.touches[0].clientY},{passive:true});
+$('intro').addEventListener('touchend',e=>{
+  if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;
+  if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy))return;
+  const n=page+(dx<0?1:-1);if(n>=0&&n<slides.length)showSlide(n);
+},{passive:true});
 $('intro').oncancel=e=>e.preventDefault();
 $('skip').onclick=()=>$('intro').close();
 $('intro').onclose=()=>{try{if(seen==='ausgabenB.intro')localStorage.setItem(seen,'1');intro()}catch(x){}};
