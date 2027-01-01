@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ausgaben">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0d1b31">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -255,9 +255,10 @@ button{-webkit-tap-highlight-color:transparent}
 .demo{margin:12px auto 0}.demo i{height:60%;background:#46d17a}
 .slide .card.pay{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pay input{flex:1;min-width:0;background:none;border:0;padding:0;margin:0;text-align:right;font-size:22px;font-weight:700}.pay b{display:inline!important;font-size:22px!important}
-/* beim Runterziehen zeigt iOS die Grundfarbe von html: gleiche Farbe wie der obere Rand */
+/* beim Runterziehen mischt iOS die Grundfarben von html und body: body darf deshalb keine eigene haben,
+   das Schwarz liegt als unterste Bildebene darüber */
 html{background:#0d1b31}
-body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-repeat,radial-gradient(520px 400px at 50% 200px,#14294a,transparent 75%) no-repeat #000}
+body{min-height:100vh;background:linear-gradient(#0d1b31,#0d1b3100 220px) no-repeat,radial-gradient(520px 400px at 50% 200px,#14294a,transparent 75%) no-repeat,linear-gradient(#000,#000)}
 </style>
 </head>
 <body>
