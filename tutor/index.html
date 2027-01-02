@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tutor">
+<title>Tutor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px -apple-system,system-ui,sans-serif;background:#e9e9ec;color:#16161a;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
+header{display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#fff;border-bottom:1px solid #ddd;align-items:center}
+button{font:inherit;border:1px solid #ccc;background:#fff;color:inherit;border-radius:10px;padding:8px 12px}
+button.on{background:#16161a;color:#fff}
+button.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+button:disabled{opacity:.5}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;overflow:auto;padding:10px;min-width:0;min-height:0}
+#paper{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 10px #0002;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#paper #fx{pointer-events:none}
+aside{width:320px;display:flex;flex-direction:column;background:#fff;border-left:1px solid #ddd;min-height:0}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{padding:9px 12px;border-radius:12px;background:#f0f0f3;white-space:pre-wrap;line-height:1.4}
+.me{background:#dbe6ff;align-self:flex-end}
+#ask{display:flex;gap:6px;padding:8px;border-top:1px solid #ddd}
+#q{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid #ccc;border-radius:10px}
+@media (orientation:portrait){main{flex-direction:column}aside{width:auto;height:32%;border-left:0;border-top:1px solid #ddd}}
+dialog{margin:auto;border:0;border-radius:14px;padding:18px;width:min(420px,92vw)}
+dialog label{display:block;margin:10px 0 4px}
+dialog input,dialog select{width:100%;font:inherit;padding:8px;border:1px solid #ccc;border-radius:8px}
+dialog p{font-size:13px;color:#555;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <button id="pen" class="on">Stift</button><button id="eraser">Radierer</button><button id="select">Auswahl</button><button id="undo">Zurück</button>
+  <button id="prev">‹</button><span id="pageno">1/1</span><button id="next">›</button><button id="add">+ Blatt</button>
+  <button id="img">Bild</button><input id="imgfile" type="file" accept="image/*" hidden>
+  <button id="paste">Einfügen</button><button id="del" disabled>Löschen</button>
+  <button id="load">PDF</button><input id="file" type="file" accept="application/pdf" hidden>
+  <button id="check" class="main">Prüf mich</button><button id="tip">Tipp</button>
+  <button id="watch">Mitschauen</button><button id="voice" class="on">Ton</button><button id="settings">⚙︎</button>
+</header>
+<main>
+  <div id="stage"><div id="paper"><canvas id="ink"></canvas><canvas id="fx"></canvas></div></div>
+  <aside>
+    <div id="log"></div>
+    <form id="ask"><input id="q" placeholder="Frag mich …" autocomplete="off"><button type="button" id="mic">🎤</button><button>Senden</button></form>
+  </aside>
+</main>
+<dialog id="sheet">
+  <b>Neues Blatt</b>
+  <label for="style">Papier</label><select id="style"><option value="kariert">Kariert</option><option value="liniert">Liniert</option><option value="leer">Leer</option></select>
+  <label for="size">Format</label><select id="size"><option value="a4">DIN A4</option><option value="a4q">DIN A4 quer</option><option value="a5">DIN A5</option><option value="a3">DIN A3</option></select>
+  <p><button id="create" class="main">Hinzufügen</button> <button id="cancel">Abbrechen</button></p>
+</dialog>
+<dialog id="dlg">
+  <b>Einstellungen</b>
+  <label for="key">Anthropic API-Schlüssel</label><input id="key" type="password" autocomplete="off">
+  <label for="model">Modell</label>
+  <select id="model"><option value="claude-sonnet-5-6">Sonnet (günstiger)</option><option value="claude-opus-5-6">Opus (gründlicher)</option></select>
+  <label><input id="finger" type="checkbox" style="width:auto"> Mit dem Finger zeichnen</label>
+  <p>Der Schlüssel wird nur in diesem Browser gespeichert und nur an Anthropic geschickt. Jede Anfrage kostet API-Guthaben.</p>
+  <p><button id="close" class="main">Fertig</button></p>
+</dialog>
+<script>
+const SIZES={a4:[1000,1414],a4q:[1414,1000],a5:[705,1000],a3:[1414,2000]},$=id=>document.getElementById(id);
+const ink=$('ink'),fx=$('fx'),paper=$('paper'),stage=$('stage');
+const ictx=ink.getContext('2d'),fctx=fx.getContext('2d');
+let W=1000,H=1414,sel=null,drag=null;
+const blank=(style='kariert',size='a4',bg=null)=>({style,size,bg,images:[],strokes:[]});
+let pages=null,cur=0,tool='pen',stroke=null,erasing=false,activeId=null,panY=null,busy=false,watch=false,timer=null,history=[],version=0;
+const bgCache=new Map();
+const page=()=>pages[cur];
+
+const store={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+/* Speichern */
+const dbp=new Promise(res=>{try{const r=indexedDB.open('tutor',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
+async function save(){const db=await dbp;if(db)db.transaction('s','readwrite').objectStore('s').put({pages,cur},'doc')}
+async function restore(){const db=await dbp;if(!db)return;await new Promise(res=>{const r=db.transaction('s').objectStore('s').get('doc');r.onsuccess=()=>{if(r.result){pages=r.result.pages;cur=r.result.cur}res()};r.onerror=res})}
+
+/* Zeichnen */
+function fit(){const w=Math.min(stage.clientWidth-20,900*W/1000);paper.style.width=w+'px';paper.style.height=w*H/W+'px'}
+function bgImage(src){if(!bgCache.has(src)){const i=new Image();i.onload=draw;i.src=src;bgCache.set(src,i)}return bgCache.get(src)}
+function drawStroke(c,s){c.strokeStyle='#14213d';c.lineCap=c.lineJoin='round';for(let i=0;i<s.length;i++){const a=s[Math.max(0,i-1)],b=s[i];c.beginPath();c.lineWidth=1.5+b[2]*3;c.moveTo(a[0],a[1]);c.lineTo(b[0]+.01,b[1]);c.stroke()}}
+function render(c){
+  c.fillStyle='#fff';c.fillRect(0,0,W,H);
+  const st=page().style,mm=1000/210,step=(st==='liniert'?8:5)*mm;
+  if(st!=='leer'){c.strokeStyle='#d5dce8';c.lineWidth=1;c.beginPath();
+    if(st==='kariert')for(let x=step;x<W;x+=step){c.moveTo(x,0);c.lineTo(x,H)}
+    for(let y=step;y<H;y+=step){c.moveTo(0,y);c.lineTo(W,y)}c.stroke()}
+  const put=(src,x,y,w,h)=>{const i=bgImage(src);if(i.complete&&i.width)c.drawImage(i,x,y,w,h)};
+  const bg=page().bg;if(bg){const i=bgImage(bg);if(i.complete&&i.width){const k=Math.min(W/i.width,H/i.height);put(bg,(W-i.width*k)/2,0,i.width*k,i.height*k)}}
+  page().images.forEach(m=>put(m.src,m.x,m.y,m.w,m.h));
+  page().strokes.forEach(s=>drawStroke(c,s));
+}
+function draw(){
+  const [w,h]=SIZES[page().size];
+  if(ink.width!==w||ink.height!==h){W=w;H=h;ink.width=fx.width=w;ink.height=fx.height=h;fit()}
+  render(ictx);$('pageno').textContent=(cur+1)+'/'+pages.length;
+}
+
+/* Bilder auf dem Blatt */
+function drawSel(){
+  $('del').disabled=!sel;if(!sel)return;
+  fctx.save();fctx.strokeStyle='#1d4ed8';fctx.lineWidth=3;fctx.setLineDash([12,8]);fctx.strokeRect(sel.x,sel.y,sel.w,sel.h);
+  fctx.fillStyle='#1d4ed8';fctx.beginPath();fctx.arc(sel.x+sel.w,sel.y+sel.h,16,0,7);fctx.fill();fctx.restore();
+}
+function setTool(id){tool=id;for(const t of ['pen','eraser','select'])$(t).classList.toggle('on',t===id);if(id!=='select')sel=null;clearMarks()}
+function insertImage(blob){
+  const r=new FileReader();
+  r.onload=()=>{const i=new Image();i.onload=()=>{
+    const q=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*q);c.height=Math.round(i.height*q);
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+    const k=Math.min(W*.8/c.width,H*.5/c.height),w=c.width*k,h=c.height*k;
+    const top=Math.max(0,(stage.scrollTop/paper.clientHeight)*H)+40;
+    const m={src:c.toDataURL('image/png'),x:(W-w)/2,y:Math.max(0,Math.min(top,H-h)),w,h};
+    bgImage(m.src);page().images.push(m);setTool('select');sel=m;changed();
+  };i.onerror=()=>add('Das Bild konnte nicht gelesen werden.');i.src=r.result};
+  r.readAsDataURL(blob);
+}
+function selDown(p){
+  if(sel&&Math.hypot(p[0]-sel.x-sel.w,p[1]-sel.y-sel.h)<40){drag={resize:true};return}
+  sel=[...page().images].reverse().find(m=>p[0]>=m.x&&p[0]<=m.x+m.w&&p[1]>=m.y&&p[1]<=m.y+m.h)||null;
+  drag=sel?{dx:p[0]-sel.x,dy:p[1]-sel.y}:null;clearMarks();
+}
+function selMove(p){
+  if(!drag)return;
+  if(drag.resize){const ratio=sel.h/sel.w,w=Math.max(60,Math.min(p[0]-sel.x,W-sel.x));sel.w=w;sel.h=w*ratio}
+  else{sel.x=Math.max(0,Math.min(W-sel.w,p[0]-drag.dx));sel.y=Math.max(0,Math.min(H-sel.h,p[1]-drag.dy))}
+  draw();fctx.clearRect(0,0,W,H);drawSel();
+}
+const pos=e=>{const r=ink.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height,e.pressure||.5]};
+function erase(p){const before=page().strokes.length;page().strokes=page().strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<18));if(page().strokes.length!==before)draw()}
+function changed(){version++;draw();clearMarks();save();clearTimeout(timer);if(watch)timer=setTimeout(()=>ask('Schau kurz über meine Rechnung. Melde dich nur, wenn etwas falsch ist.',true),8000)}
+ink.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&tool!=='select'&&!$('finger').checked){if(activeId===null)panY={id:e.pointerId,y:e.clientY};return}
+  if(activeId!==null)return;
+  panY=null;activeId=e.pointerId;try{ink.setPointerCapture(e.pointerId)}catch{}clearTimeout(timer);
+  if(tool==='select'){selDown(pos(e));return}
+  clearMarks();
+  if(tool==='eraser'){erasing=true;erase(pos(e))}else{stroke=[pos(e)];page().strokes.push(stroke);drawStroke(ictx,stroke)}
+});
+ink.addEventListener('pointermove',e=>{
+  if(panY&&e.pointerId===panY.id){stage.scrollTop-=e.clientY-panY.y;panY.y=e.clientY;return}
+  if(e.pointerId!==activeId)return;
+  const list=e.getCoalescedEvents?.();
+  for(const ev of (list&&list.length?list:[e])){
+    if(tool==='select')selMove(pos(ev));else if(erasing)erase(pos(ev));else if(stroke){stroke.push(pos(ev));drawStroke(ictx,stroke.slice(-2))}
+  }
+});
+const end=e=>{if(panY&&e.pointerId===panY.id)panY=null;if(e.pointerId!==activeId)return;activeId=null;stroke=null;erasing=false;const moved=tool!=='select'||drag;drag=null;if(moved)changed()};
+ink.addEventListener('pointerup',end);ink.addEventListener('pointercancel',end);
+for(const t of ['touchstart','touchmove'])ink.addEventListener(t,e=>e.preventDefault(),{passive:false});
+
+/* Laserpointer und Markierungen */
+let run=0;
+function clearMarks(){run++;fctx.clearRect(0,0,W,H);window.speechSynthesis?.cancel();drawSel()}
+function snap(box){
+  let [x1,y1,x2,y2]=box;
+  const hit=page().strokes.filter(s=>{const cx=s.reduce((a,p)=>a+p[0],0)/s.length,cy=s.reduce((a,p)=>a+p[1],0)/s.length;return cx>x1-15&&cx<x2+15&&cy>y1-15&&cy<y2+15});
+  if(hit.length){const pts=hit.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);x1=Math.min(...xs);x2=Math.max(...xs);y1=Math.min(...ys);y2=Math.max(...ys)}
+  return{cx:(x1+x2)/2,cy:(y1+y2)/2,rx:(x2-x1)/2+18,ry:(y2-y1)/2+14};
+}
+function say(text){return new Promise(res=>{
+  if(!$('voice').classList.contains('on')||!window.speechSynthesis||!text)return res();
+  const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';u.onend=u.onerror=res;speechSynthesis.speak(u);
+  setTimeout(res,2000+text.length*110);
+})}
+async function present(marks){
+  const my=++run,done=[];
+  for(const m of marks){
+    if(my!==run)return;
+    if(!Array.isArray(m.box)||m.box.length!==4||!m.box.every(Number.isFinite))continue;
+    const e=snap(m.box),color=m.fehler===false?'#15803d':'#dc2626';
+    stage.scrollTo({top:Math.max(0,e.cy/H*paper.clientHeight-stage.clientHeight/2),behavior:'smooth'});
+    let speaking=true;say(m.sagen).then(()=>speaking=false);
+    const t0=performance.now();
+    await new Promise(res=>{(function frame(){
+      if(my!==run)return res();
+      const t=performance.now()-t0,a=t/300;fctx.clearRect(0,0,W,H);done.forEach(d=>ring(d.e,d.color));ring(e,color);
+      for(let i=0;i<8;i++){const b=a-i*.09;fctx.beginPath();fctx.arc(e.cx+e.rx*Math.cos(b),e.cy+e.ry*Math.sin(b),9-i,0,7);fctx.fillStyle=`rgba(255,0,40,${1-i/8})`;fctx.fill()}
+      if(t<2500||speaking)requestAnimationFrame(frame);else res();
+    })()});
+    done.push({e,color});
+  }
+  if(my===run){fctx.clearRect(0,0,W,H);done.forEach(d=>ring(d.e,d.color))}
+}
+function ring(e,color){fctx.beginPath();fctx.ellipse(e.cx,e.cy,e.rx,e.ry,0,0,7);fctx.strokeStyle=color;fctx.lineWidth=4;fctx.stroke()}
+
+/* Claude */
+const system=(w,h)=>`Du bist ein Mathe- und Technik-Tutor. Du siehst die Seite eines Studenten als Bild (${w}x${h} Pixel): Aufgabe und seine handschriftliche Rechnung.
+Regeln: Erst Hinweis geben, er soll selbst weiterrechnen. Die Musterlösung nur, wenn er ausdrücklich danach fragt. Rechne selbst nach, bevor du etwas als falsch bezeichnest. Wenn du etwas nicht sicher lesen kannst, frag nach. Keine Normwerte erfinden. Kurz auf Deutsch.
+Antworte ausschließlich mit JSON:
+{"antwort":"kurze Erklärung, Formeln in LaTeX zwischen $...$","alles_richtig":true|false,"zeigen":[{"box":[x1,y1,x2,y2],"sagen":"ein gesprochener Satz ohne LaTeX","fehler":true|false}]}
+box in Bildpixeln, eng um die gemeinte Stelle. Höchstens 3 Einträge, leer wenn es nichts zu zeigen gibt. Im JSON jeden Backslash doppelt schreiben.`;
+function add(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('log').append(d);
+  window.renderMathInElement?.(d,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});$('log').scrollTop=1e9;return d}
+function parse(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch{return{antwort:t,zeigen:[]}}}
+async function ask(question,auto){
+  if(busy)return;
+  const key=store.get('key');
+  if(!key){if(!auto)$('dlg').showModal();return}
+  if(auto&&!page().strokes.length)return;
+  busy=true;['check','tip'].forEach(i=>$(i).disabled=true);clearMarks();
+  if(!auto)add(question,true);
+  const wait=auto?null:add('Ich schaue mir das an …');
+  const k=Math.min(1,1400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const cx=c.getContext('2d');cx.scale(k,k);render(cx);
+  const seen=version,seenPage=cur;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:$('model').value,max_tokens:8000,system:system(c.width,c.height),messages:[...history,{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}},{type:'text',text:question}]}]})});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error?.message||r.status);
+    const text=j.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+    if(!text)throw new Error('Leere Antwort');
+    const out=parse(text);
+    wait?.remove();
+    if(seen!==version||seenPage!==cur){if(!auto)add('Du hast inzwischen weitergeschrieben. Frag noch einmal.');return}
+    if(auto&&out.alles_richtig===true)return;
+    history.push({role:'user',content:question},{role:'assistant',content:text});history=history.slice(-8);
+    add(out.antwort||'');
+    const marks=(Array.isArray(out.zeigen)?out.zeigen:[]).map(m=>({...m,box:Array.isArray(m.box)?m.box.map(v=>v/k):m.box}));sel=null;$('del').disabled=true;
+    if(marks.length)present(marks);else say((out.antwort||'').replace(/\$[^$]*\$/g,''));
+  }catch(err){wait?.remove();add('Fehler: '+err.message)}
+  finally{busy=false;['check','tip'].forEach(i=>$(i).disabled=false)}
+}
+
+/* Bedienung */
+const unlock=()=>window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+$('check').onclick=()=>{unlock();ask('Prüf meine Rechnung und zeig mir, wo der erste Fehler ist.')};
+$('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Hinweis für den nächsten Schritt.')};
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';ask(q)}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$('mic').hidden=true;
+$('mic').onclick=()=>{unlock();clearMarks();const r=new SR();r.lang='de-DE';$('mic').classList.add('on');r.onresult=e=>{$('q').value=e.results[0][0].transcript;$('ask').requestSubmit()};r.onend=r.onerror=()=>$('mic').classList.remove('on');r.start()};
+for(const id of ['pen','eraser','select'])$(id).onclick=()=>setTool(id);
+$('undo').onclick=()=>{page().strokes.pop();draw();changed()};
+function go(i){cur=Math.max(0,Math.min(pages.length-1,i));sel=null;history=[];clearTimeout(timer);clearMarks();draw();save();stage.scrollTop=0}
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('add').onclick=()=>$('sheet').showModal();
+$('cancel').onclick=()=>$('sheet').close();
+$('create').onclick=()=>{$('sheet').close();pages.splice(cur+1,0,blank($('style').value,$('size').value));setTool('pen');go(cur+1)};
+$('img').onclick=()=>$('imgfile').click();
+$('imgfile').onchange=()=>{const f=$('imgfile').files[0];$('imgfile').value='';if(f)insertImage(f)};
+$('paste').onclick=async()=>{try{for(const item of await navigator.clipboard.read()){const t=item.types.find(t=>t.startsWith('image/'));if(t)return insertImage(await item.getType(t))}add('Kein Bild in der Zwischenablage.')}catch{add('Einfügen nicht möglich. Nimm den Knopf „Bild“.')}};
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();insertImage(f)}});
+$('del').onclick=()=>{page().images=page().images.filter(m=>m!==sel);sel=null;changed()};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;$('file').value='';
+  try{
+    const srcs=[];
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    for(let n=1;n<=Math.min(pdf.numPages,20);n++){const p=await pdf.getPage(n),v=p.getViewport({scale:1000/p.getViewport({scale:1}).width}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;srcs.push(c.toDataURL('image/jpeg',.85))}
+    if(pdf.numPages>20)add('Nur die ersten 20 Seiten geladen.');
+    pages.splice(cur+1,0,...srcs.map(bg=>blank('leer','a4',bg)));go(cur+1);
+  }catch(err){add('Datei konnte nicht geladen werden: '+err.message)}
+};
+$('watch').onclick=()=>{watch=!watch;$('watch').classList.toggle('on',watch);clearTimeout(timer);if(watch)add('Mitschauen an: Nach 8 s Pause prüfe ich. Das kostet pro Prüfung Guthaben.')};
+$('voice').onclick=()=>{$('voice').classList.toggle('on');window.speechSynthesis?.cancel()};
+$('settings').onclick=()=>$('dlg').showModal();
+$('close').onclick=()=>$('dlg').close();
+$('dlg').onclose=()=>{store.set('key',$('key').value.trim());store.set('model',$('model').value);store.set('finger',$('finger').checked?'1':'')};
+$('key').value=store.get('key');if(store.get('model'))$('model').value=store.get('model');$('finger').checked=!!store.get('finger');
+addEventListener('resize',fit);
+restore().then(()=>{pages??=[blank()];draw();fit()});
+</script>
+</body>
+</html>
