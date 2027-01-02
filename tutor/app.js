@@ -853,8 +853,8 @@ $('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Tipp für den 
 $('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';$('q').blur();ask(q)}};
 $('q').onblur=()=>scrollTo(0,0);
 /* Live: zuhören und antworten */
-/* In der Claude-App gibt es für Seiten kein Mikrofon. Das Diktat der iPad-Tastatur geht trotzdem. */
-function noMic(){if(inClaude){showChat(true);$('q').focus();toast('Live-Zuhören geht in der Claude-App nicht. Tipp auf das Mikrofon der Tastatur und sprich deine Frage.')}else toast('Das Mikrofon geht hier nicht. Erlaube es, oder öffne die Seite in Safari.')}
+/* In der Claude-App gibt es für Seiten kein Mikrofon, auf claude.ai in Safari schon. Nach dem ersten Erlauben lädt die Seite neu. */
+function noMic(){if(inClaude){showChat(true);$('q').focus();toast('Kein Mikrofon. Hast du es gerade erlaubt? Dann tipp nochmal auf Live. In der Claude-App geht es nicht: Öffne den Tutor in Safari oder diktiere mit der Tastatur.')}else toast('Das Mikrofon geht hier nicht. Erlaube es, oder öffne die Seite in Safari.')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let live=false,rec=null;
 function status(){$('status').firstChild.textContent=busy?'Ich rechne nach …':talking?'Ich erkläre …':live?'Ich höre zu.':inClaude||store.get('key')?'Tippe auf Live, um mit mir zu reden.':'Für Antworten fehlt noch der API-Schlüssel.';$('stop').hidden=!busy&&!talking}
 function listen(){
