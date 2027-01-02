@@ -13,16 +13,104 @@ const MARKS={yellow:['#ffef6b','#6b5f0c'],lime:['#bff29a','#2f5c1b'],sky:['#b3e0
 const COVERS=['#3b7de0','#e0574f','#e3a11b','#2f9e63','#8a63d2','#2c9db3'];
 const blank=(style='kariert',size='a4',bg=null)=>({id:uid(),style,size,bg,images:[],strokes:[]});
 
+/* Dieselbe App läuft an zwei Orten: als Seite/Home-Bildschirm-App (Antworten über API-Schlüssel)
+   und als Artifact in Claude (Antworten über das Abo, Notizen im Claude-Konto). */
+const inClaude=!!window.claude?.use;
+const LINKS={home:'https://nevs7603.github.io/ausgaben/tutor/',claude:'https://claude.ai/artifact/DU1gE2B9iYUuJwe9Vh1uKs'};
+const cap=n=>inClaude?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
+const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(undefined),ms))]);
+
 /* ---------- Speicher ---------- */
 const dbp=new Promise(res=>{try{const r=indexedDB.open('tutor',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}});
 async function tx(mode,fn){
   const db=await dbp;if(!db)return;
-  return new Promise((res,rej)=>{const t=db.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error)});
+  return new Promise((res,rej)=>{const t=db.transaction('s',mode),o=t.objectStore('s'),log=[];
+    const w=!inClaude||mode==='readonly'?o:{put:(v,k)=>{log.push([k,1]);return o.put(v,k)},delete:k=>{log.push([k,-1]);return o.delete(k)},clear:()=>{log.push(['*',-1]);return o.clear()}};
+    const r=fn(w);t.oncomplete=()=>{if(log.length)changed(log);res(r&&r.result)};t.onerror=t.onabort=()=>rej(t.error)});
 }
-const get=k=>tx('readonly',s=>s.get(k));
+const rawGet=k=>tx('readonly',s=>s.get(k));
+const rawPut=async(k,v)=>{const db=await dbp;if(db)return new Promise(res=>{const t=db.transaction('s','readwrite'),o=t.objectStore('s');v===undefined?o.delete(k):o.put(v,k);t.oncomplete=t.onerror=t.onabort=()=>res()})};
+const get=async k=>{if(inClaude)await fetchNew(k);return rawGet(k)};
 const write=fn=>tx('readwrite',fn).catch(()=>toast('Speichern hat nicht geklappt. Ist der Speicher voll?'));
 const put=(k,v)=>write(s=>{s.put(v,k)});
 const del=(...ks)=>write(s=>{ks.forEach(k=>s.delete(k))});
+
+/* ---------- Abgleich mit dem Claude-Konto (nur in Claude) ----------
+   Jeder Eintrag hat einen Zeitstempel (negativ = gelöscht). Der neuere Stand gewinnt.
+   mine = Stand auf diesem Gerät, theirs = Stand im Konto, seen = Kontostand beim letzten Abgleich */
+let mine={},theirs={},seen={},col=null,assets=null,linked=false,pushing=false,pushTimer=0;
+const todo=new Set(),newer=k=>Math.abs(theirs[k]||0)>Math.abs(mine[k]||0);
+const keepStamps=()=>rawPut('sync',{mine,seen});
+function changed(log){
+  const t=Date.now();
+  for(const [k,d] of log){if(k==='*'){for(const x in mine)if(mine[x]>0){mine[x]=-t;todo.add(x)}}else if(k!=='sync'&&k!=='doc'){mine[k]=d*t;todo.add(k)}}
+  keepStamps();clearTimeout(pushTimer);pushTimer=setTimeout(push,1500);
+}
+const pack=async v=>{
+  const t=JSON.stringify(v,(k,x)=>{if(!(x instanceof Float32Array))return x;const q=[];for(let i=0;i<x.length;i++){const m=i%3===2?100:10,a=Math.round(x[i]*m);q.push(i<3?a:a-Math.round(x[i-3]*m))}return{q}});
+  if(!window.CompressionStream)return'-'+t;
+  const b=new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return'z'+btoa(o);
+};
+const unpack=async s=>{
+  let t=s.slice(1);if(s[0]==='z')t=await new Response(new Blob([Uint8Array.from(atob(t),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(t,(k,x)=>{if(!x||!Array.isArray(x.q)||Object.keys(x).length!==1)return x;const o=new Float32Array(x.q.length),c=[0,0,0];x.q.forEach((d,i)=>{c[i%3]+=d;o[i]=c[i%3]/(i%3===2?100:10)});return o});
+};
+const PART=180000,toUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+const toBlob=u=>{const [h,d]=u.split(','),b=atob(d);return new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:h.slice(5).split(';')[0]})};
+async function cloudGet(k){
+  const s=await col.doc(k).get();if(!s.exists)return;const d=s.data();
+  if(d.asset)return toUrl(await (await fetch('/_blob/'+d.asset)).blob());
+  const rest=await Promise.all(Array.from({length:d.n-1},(_,i)=>col.doc(k+'~'+(i+1)).get()));
+  return unpack(d.d+rest.map(x=>x.data().d).join(''));
+}
+const pulls=new Map();
+async function fetchNew(k){
+  if(!linked||!newer(k)||theirs[k]<0)return;
+  if(!pulls.has(k))pulls.set(k,(async()=>{try{const v=await cloudGet(k);if(v!==undefined){await rawPut(k,v);mine[k]=seen[k]=theirs[k];keepStamps()}}catch{}pulls.delete(k)})());
+  return pulls.get(k);
+}
+async function cloudPut(k,v){
+  if(k.startsWith('img:')){if(!assets)throw 0;const a=await assets.upload(toBlob(v));return col.doc(k).set({asset:a.id})}
+  const s=await pack(v),n=Math.max(1,Math.ceil(s.length/PART));
+  for(let i=1;i<n;i++)await col.doc(k+'~'+i).set({d:s.slice(i*PART,(i+1)*PART)});
+  await col.doc(k).set({n,d:s.slice(0,PART)});
+}
+async function cloudDel(k){const s=await col.doc(k).get();if(!s.exists)return;const d=s.data();if(d.asset)await assets?.delete(d.asset).catch(()=>{});for(let i=1;i<(d.n||1);i++)await col.doc(k+'~'+i).delete();await col.doc(k).delete()}
+/* Ordnerliste: wurde auf zwei Geräten geändert, bleiben alle Notizbücher beider Seiten erhalten */
+function joinLib(a,b){
+  const out={folders:a.folders.map(f=>({...f,books:[...f.books]}))},have=new Set(out.folders.flatMap(f=>f.books.map(x=>x.id)));
+  for(const f of b.folders){const extra=f.books.filter(x=>!have.has(x.id)&&!((mine['book:'+x.id]||0)<0)),t=out.folders.find(x=>x.id===f.id);if(t)t.books.push(...extra);else if(extra.length||!f.books.length)out.folders.push({...f,books:extra})}
+  return out;
+}
+let cloudNote='';
+async function readIndex(){const s=await col.doc('index').get();if(s.metadata?.fromCache)throw{code:'unavailable'};theirs=s.exists?{...s.data().k}:{}}
+async function push(){
+  if(!linked||pushing||!todo.size)return;pushing=true;
+  try{
+    await readIndex();const list=[...todo].sort((a,b)=>(a==='lib')-(b==='lib'));let n=0;
+    for(const k of list){
+      const at=mine[k];
+      if(k==='lib'&&theirs.lib&&theirs.lib!==seen.lib){const other=await cloudGet('lib');if(other){lib=joinLib(lib,other);mine.lib=Date.now();await rawPut('lib',lib);if(!$('lib').hidden)showLib()}}
+      else if(newer(k)){todo.delete(k);continue}
+      if(at<0){if(theirs[k])await cloudDel(k)}else{const v=await rawGet(k);if(v===undefined){todo.delete(k);continue}await cloudPut(k,v)}
+      theirs[k]=seen[k]=mine[k]===at||k==='lib'?mine[k]:at;if(mine[k]===theirs[k])todo.delete(k);
+      if(++n%15===0)await col.doc('index').set({k:theirs});
+    }
+    await col.doc('index').set({k:theirs});keepStamps();cloudNote='';
+  }catch(e){cloudNote=e?.code==='quota_exceeded'?'Der Speicher in Claude ist voll. Lösche alte Notizbücher oder sichere sie als Datei.':'Zuletzt nicht mit Claude abgeglichen. Das wird nachgeholt.';if(e?.code==='quota_exceeded')toast(cloudNote);else{clearTimeout(pushTimer);pushTimer=setTimeout(push,20000)}}
+  pushing=false;
+}
+async function link(){
+  const old=await rawGet('sync').catch(()=>null);if(old){mine=old.mine||{};seen=old.seen||{}}
+  const [db,user,as]=await Promise.all([cap('db'),cap('user'),cap('assets')]);const id=await user?.id?.();
+  if(!db||!id){cloudNote='Der Speicher in Claude ist hier nicht erreichbar. Notizen liegen nur auf diesem Gerät, sichere sie als Datei.';return false}
+  assets=as;col=db.collection('data/users/'+id);
+  for(let i=0;;i++){try{await readIndex();break}catch(e){if(i>4){cloudNote='Claude ist gerade nicht erreichbar. Notizen liegen vorerst nur auf diesem Gerät.';return false}await new Promise(r=>setTimeout(r,1500))}}
+  linked=true;
+  for(const k in theirs)if(theirs[k]<0&&newer(k)){await rawPut(k);mine[k]=seen[k]=theirs[k]}
+  for(const k in mine)if(Math.abs(mine[k])>Math.abs(theirs[k]||0))todo.add(k);
+  if(todo.size)setTimeout(push,800);return true;
+}
 
 let lib={folders:[]},folder=null,book=null,pages=[],cur=0;
 const saveLib=()=>put('lib',lib);
@@ -58,10 +146,14 @@ async function convert(id,old){
 async function bookDoc(id){const d=await get('book:'+id);return d&&d.pages?convert(id,d):d}
 async function loadPages(id){
   const d=await bookDoc(id);if(!d||!d.ids||!d.ids.length)return{pages:[blank()],cur:0,fresh:true};
-  const db=await dbp,list=await new Promise(res=>{const s=db.transaction('s').objectStore('s'),out=[];let n=d.ids.length;d.ids.forEach((k,i)=>{const r=s.get('page:'+k);r.onsuccess=r.onerror=()=>{out[i]=r.result;if(!--n)res(out)}})});
+  const list=await Promise.all(d.ids.map(k=>get('page:'+k)));
   const ok=list.filter(Boolean);return{pages:ok.length?ok:[blank()],cur:clamp(d.cur||0,0,Math.max(0,ok.length-1))};
 }
 async function start(){
+  if(inClaude){
+    $('empty').hidden=false;$('empty').replaceChildren(el('p','','Notizen werden geladen …'));
+    const go=link(),ok=await within(go,9000);if(ok===undefined)go.then(async y=>{if(y&&newer('lib')&&!book){const r=await cloudGet('lib');if(r){lib=joinLib(lib,r);saveLib();showLib()}}});
+  }
   const l=await get('lib').catch(()=>null);
   if(l)lib=l;else{
     const old=await get('doc').catch(()=>null);
@@ -69,7 +161,7 @@ async function start(){
   }
   if(!await dbp)toast('Dieser Browser speichert nichts. Ist der private Modus an?');
   navigator.storage?.persist?.();
-  showLib();
+  showLib();resume();
 }
 
 /* ---------- Bilder ---------- */
@@ -469,8 +561,11 @@ async function insertImage(blob){
   const top=clamp((stage.scrollTop-tops[cur])/paper.h*H+70,20,H-h-10),m={img:id,x:(W-w)/2,y:top,w,h},pg=paper.pg;
   remember(pg);pg.images=[...pg.images,m];redraw(pg);touch(pg);setTool('lasso');select([],[m]);
 }
-async function paste(){try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return insertImage(await it.getType(t))}toast('In der Zwischenablage ist kein Bild.')}catch{toast('Einfügen wurde nicht erlaubt. Nimm „Bild“.')}}
-addEventListener('paste',e=>{if(!book)return;const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();insertImage(f)}});
+async function paste(){
+  if(!inClaude)try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return insertImage(await it.getType(t))}return toast('In der Zwischenablage ist kein Bild.')}catch{}
+  $('pastebox').textContent='';$('pastedlg').showModal();$('pastebox').focus();
+}
+addEventListener('paste',e=>{if(!book)return;const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();if($('pastedlg').open)$('pastedlg').close();insertImage(f)}else if($('pastedlg').open){e.preventDefault();toast('In der Zwischenablage ist kein Bild.')}});
 const script=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
 async function insertPdf(f){
   try{
@@ -520,6 +615,8 @@ $('pageno').onclick=()=>{
 /* ---------- Dateien ausgeben und sichern ---------- */
 function download(file){const a=el('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function hand(file,title,text){
+  if(inClaude){const d=await cap('downloads');if(!d){toast('Dateien lassen sich hier nicht sichern.');return false}
+    try{await d.save({filename:file.name,data:file});return true}catch(e){if(e?.code!=='declined')toast('Dateien lassen sich hier nicht sichern. Öffne den Tutor im Browser.');return false}}
   const can=navigator.canShare?.({files:[file]});if(!can){download(file);return true}
   try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return false}
   if(await choose(title,text,['Schließen','Sichern oder teilen'])!==1)return false;
@@ -539,7 +636,7 @@ async function exportPdf(){
 const SETTINGS=['model','voice','voicename','shapes','autoback','tray','finger','paper','chat','kit'];
 async function backup(){
   try{
-    await flush();await saveLib();for(const fo of lib.folders)for(const b of fo.books)await bookDoc(b.id);const keys=await tx('readonly',s=>s.getAllKeys()),vals=await tx('readonly',s=>s.getAll()),rec={};
+    await flush();await saveLib();for(const fo of lib.folders)for(const b of fo.books){const d=await bookDoc(b.id);if(inClaude&&d)for(const id of d.ids){const pg=await get('page:'+id);if(pg)await Promise.all(imgsOf(pg).map(x=>get('img:'+x)))}}const keys=await tx('readonly',s=>s.getAllKeys()),vals=await tx('readonly',s=>s.getAll()),rec={};
     const all=new Map(keys.map((k,i)=>[k,vals[i]])),keep=k=>{if(all.has(k))rec[k]=all.get(k)};keep('lib');
     for(const fo of lib.folders)for(const b of fo.books){keep('book:'+b.id);for(const id of rec['book:'+b.id]?.ids||[]){keep('page:'+id);const pg=rec['page:'+id];if(pg)imgsOf(pg).forEach(x=>keep('img:'+x))}}
     const settings={};for(const k of [...SETTINGS,...(store.get('bakkey')==='1'?['key']:[])])settings[k]=store.get(k);
@@ -622,7 +719,7 @@ $('home').onclick=()=>{leave();showLib()};
 
 /* ---------- Claude zeigt auf dem Blatt ---------- */
 let run=0;
-function clearMarks(){run++;if(paper){wipeAll();paper.d.querySelectorAll('.note').forEach(n=>n.remove())}if(talking)window.speechSynthesis?.cancel()}
+function clearMarks(){run++;if(paper){wipeAll();paper.d.querySelectorAll('.note').forEach(n=>n.remove())}if(talking)hush()}
 const KIND={fehler:'#d92b35',richtig:'#177a45',hinweis:'#2463c4'};
 function ring(e,c){octx.beginPath();octx.ellipse(e.cx,e.cy,e.rx,e.ry,0,0,7);octx.strokeStyle=c;octx.lineWidth=3.5;octx.stroke()}
 /* Hinweis dorthin setzen, wo er am wenigsten verdeckt */
@@ -684,26 +781,40 @@ function problem(code,msg){
   if(/credit/i.test(msg||''))return'Dein API-Guthaben ist leer. Lade es auf console.anthropic.com auf.';
   return'Das hat nicht geklappt: '+(msg||code||'keine Verbindung');
 }
-const shot=(pg,max)=>{const [w,h]=SIZES[pg.size],k=max/Math.max(w,h),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);render(c.getContext('2d'),pg,k);return{w:c.width,h:c.height,k,part:{type:'image',source:{type:'base64',media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.88).split(',')[1]}}}};
+const shot=(pg,max)=>{const [w,h]=SIZES[pg.size],k=Math.min(max/Math.max(w,h),inClaude?Math.sqrt(1.12e6/(w*h)):9),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);render(c.getContext('2d'),pg,k);return{w:c.width,h:c.height,k,url:c.toDataURL('image/jpeg',.88)}};
+const imgPart=s=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:s.url.split(',')[1]}});
 let busy=false,abort=null,history=[],talking=0;
+/* Weg 1: API-Schlüssel (Home-Bildschirm und Safari) */
+async function viaKey({system,turns,prev,cur,text},signal,onText){
+  const content=[];if(prev)content.push({type:'text',text:'Vorheriges Blatt, nur zum Nachlesen:'},imgPart(prev));content.push({type:'text',text:'Aktuelles Blatt:'},imgPart(cur),{type:'text',text});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':store.get('key'),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:$('model').value,max_tokens:8000,stream:true,system,messages:[...turns,{role:'user',content}]})});
+  const fail=(code,m)=>Object.assign(new Error(m||''),{code});
+  if(!r.ok)throw fail(r.status,(await r.json().catch(()=>({}))).error?.message);
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
+  for(;;){const {done,value}=await rd.read();if(done)return out;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;const ev=JSON.parse(line.slice(5));
+      if(ev.type==='error')throw fail(529,ev.error?.message);if(ev.type==='content_block_delta'&&ev.delta.type==='text_delta')onText(out+=ev.delta.text)}}
+}
+/* Weg 2: das Abo (Artifact in Claude) */
+async function viaPlan({system,turns,prev,cur,text},signal,onText){
+  const sample=await cap('sample');if(!sample)throw{code:'not_granted'};
+  const r=await sample([{role:'user',content:system},...turns,{role:'user',content:(prev?'Bild 1 ist das vorherige Blatt, nur zum Nachlesen. Bild 2 ist das aktuelle Blatt.':'Das Bild ist das aktuelle Blatt.')+'\n'+text}],
+    {images:[...(prev?[toBlob(prev.url)]:[]),toBlob(cur.url)],cache:false,signal,modelTier:$('model').value.includes('opus')?'complex':'default',onText:e=>onText(e.text)});
+  return r.text;
+}
+const PLAN={not_granted:'Erlaube dem Tutor, Claude zu benutzen. Lade die Seite neu, falls die Frage nicht mehr kommt.',sampling_disabled:'Claude ist für dieses Konto hier nicht verfügbar.',rate_limited:'Dein Abo-Limit ist gerade erreicht, oder es kamen zu viele Fragen auf einmal. Versuch es später noch einmal.',session_expired:'Melde dich bei Claude neu an.',images_unavailable:'Hier kann ich dein Blatt nicht sehen. Öffne den Tutor in claude.ai oder in der Claude-App.',refused:'Darauf kann ich nicht antworten.'};
 async function ask(question){
-  if(busy||!book)return;const key=store.get('key');
-  if(!key){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}
+  if(busy||!book)return;
+  if(!inClaude&&!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}
   busy=true;rec?.abort();activate(cur);clearSel();clearMarks();$('check').disabled=$('tip').disabled=true;
-  const pg=paper.pg,b=book,ctl=abort=new AbortController();add(question,'me');const out=add('');status();let text='',code=0;
+  const pg=paper.pg,b=book,ctl=abort=new AbortController();add(question,'me');const out=add('');status();let text='';
   try{
     const prev=pages[cur-1],use=prev&&(prev.strokes.length||prev.images.length||prev.bg)?prev:null;await loaded(pg);if(use)await loaded(use);
-    const s=shot(pg,1500),bl=blocks(pg),content=[];
-    if(use)content.push({type:'text',text:'Vorheriges Blatt, nur zum Nachlesen:'},shot(use,1100).part);
-    content.push({type:'text',text:'Aktuelles Blatt:'},s.part,{type:'text',text:(bl.length?'Schriftblöcke auf dem aktuellen Blatt als x1,y1,x2,y2 in Pixeln: '+bl.map((r,i)=>'b'+(i+1)+' '+r.map(v=>Math.round(v*s.k)).join(',')).join('; ')+'\n\n':'')+'Frage: '+question});
-    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:$('model').value,max_tokens:8000,stream:true,system:SYSTEM(s.w,s.h,(folder?folder.name+' / ':'')+b.name),messages:[...history,{role:'user',content}]})});
-    if(!r.ok){code=r.status;throw new Error((await r.json().catch(()=>({}))).error?.message)}
-    const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
-    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
-      while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;const ev=JSON.parse(line.slice(5));
-        if(ev.type==='error'){code=529;throw new Error(ev.error?.message)}
-        if(ev.type==='content_block_delta'&&ev.delta.type==='text_delta'){text+=ev.delta.text;const a=part(text,'antwort');if(a){out.textContent=a.trim();$('log').scrollTop=1e9}}}}
+    const s=shot(pg,1500),bl=blocks(pg);
+    const q={system:SYSTEM(s.w,s.h,(folder?folder.name+' / ':'')+b.name),turns:history,prev:use&&shot(use,1100),cur:s,
+      text:(bl.length?'Schriftblöcke auf dem aktuellen Blatt als x1,y1,x2,y2 in Pixeln: '+bl.map((r,i)=>'b'+(i+1)+' '+r.map(v=>Math.round(v*s.k)).join(',')).join('; ')+'\n\n':'')+'Frage: '+question};
+    text=await (inClaude?viaPlan:viaKey)(q,ctl.signal,t=>{const a=part(t,'antwort');if(a){out.textContent=a.trim();$('log').scrollTop=1e9}});
     if(book!==b)return;
     const answer=(part(text,'antwort')??text.replace(/<(pruefung|zeigen|sprache)>[\s\S]*?(<\/\1>|$)/g,'')).trim();if(!answer)throw new Error('leere Antwort');
     out.textContent=answer;tex(out);$('log').scrollTop=1e9;history.push({role:'user',content:question},{role:'assistant',content:answer});history=history.slice(-10);
@@ -715,34 +826,46 @@ async function ask(question){
     const at=pages.indexOf(pg);if(at<0)return;if(marks.length&&els[at]!==paper)activate(at);
     talking++;const spoken=part(text,'sprache')||answer.replace(/\$[^$]*\$/g,'');
     (marks.length?present(marks):say(spoken)).finally(()=>{talking--;status();listen()});
-  }catch(err){if(err.name==='AbortError'){if(!out.textContent)out.remove()}else{out.textContent=problem(code,code?err.message:err.message==='Failed to fetch'||err.message==='Load failed'?'':err.message);out.classList.add('err');if($('panel').hidden)toast(out.textContent)}}
+  }catch(err){
+    if(err?.name==='AbortError'||err?.code==='cancelled'){if(!out.textContent)out.remove()}
+    else{const c=err?.code,m=err?.message||'';out.textContent=inClaude?PLAN[c]||'Claude hat gerade nicht geantwortet. Versuch es gleich noch einmal.':problem(c,m==='Failed to fetch'||m==='Load failed'?'':m);out.classList.add('err');if($('panel').hidden)toast(out.textContent)}
+  }
   finally{busy=false;abort=null;$('check').disabled=$('tip').disabled=false;status();listen()}
 }
-function stopAll(){abort?.abort();clearMarks();window.speechSynthesis?.cancel()}
+let tts=null;cap('tts').then(t=>tts=t);
+function hush(){window.speechSynthesis?.cancel();try{Promise.resolve(tts?.stop()).catch(()=>{})}catch{}}
+function stopAll(){abort?.abort();clearMarks();hush()}
 $('stop').onclick=stopAll;
 /* Stimme */
 const voices=()=>(window.speechSynthesis?.getVoices()||[]).filter(v=>v.lang.startsWith('de'));
 const voice=()=>{const v=voices();return v.find(x=>x.name===store.get('voicename'))||v.find(x=>/premium|enhanced|erweitert|verbessert/i.test(x.name))||v.find(x=>/anna|petra|siri/i.test(x.name))||v[0]};
-function say(text){return new Promise(res=>{
-  if(store.get('voice')==='aus'||!window.speechSynthesis||!text)return res();
+function sayHere(text){return new Promise(res=>{
+  if(!window.speechSynthesis)return res();
   const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';const v=voice();if(v)u.voice=v;u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,2500+text.length*110)})}
+async function say(text){
+  if(store.get('voice')==='aus'||!text)return;
+  if(tts)try{return await tts.speak(text.slice(0,1900),{language:'de'})}catch(e){if(!['not_granted','unavailable','capability_disabled'].includes(e?.code))return}
+  return sayHere(text);
+}
 const unlock=()=>window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
 $('check').onclick=()=>{unlock();ask('Prüf meine Rechnung und zeig mir den ersten Fehler.')};
 $('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Tipp für den nächsten Schritt.')};
 $('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';$('q').blur();ask(q)}};
 $('q').onblur=()=>scrollTo(0,0);
 /* Live: zuhören und antworten */
+/* In der Claude-App gibt es für Seiten kein Mikrofon. Das Diktat der iPad-Tastatur geht trotzdem. */
+function noMic(){if(inClaude){showChat(true);$('q').focus();toast('Live-Zuhören geht in der Claude-App nicht. Tipp auf das Mikrofon der Tastatur und sprich deine Frage.')}else toast('Das Mikrofon geht hier nicht. Erlaube es, oder öffne die Seite in Safari.')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let live=false,rec=null;
-function status(){$('status').firstChild.textContent=busy?'Ich rechne nach …':talking?'Ich erkläre …':live?'Ich höre zu.':store.get('key')?'Tippe auf Live, um mit mir zu reden.':'Für Antworten fehlt noch der API-Schlüssel.';$('stop').hidden=!busy&&!talking}
+function status(){$('status').firstChild.textContent=busy?'Ich rechne nach …':talking?'Ich erkläre …':live?'Ich höre zu.':inClaude||store.get('key')?'Tippe auf Live, um mit mir zu reden.':'Für Antworten fehlt noch der API-Schlüssel.';$('stop').hidden=!busy&&!talking}
 function listen(){
   if(!live||rec||busy||talking)return;status();const r=new SR();let text='',pause;r.lang='de-DE';r.interimResults=true;r.continuous=true;
   r.onresult=e=>{text=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('status').firstChild.textContent=text;clearTimeout(pause);pause=setTimeout(()=>r.stop(),1400)};
-  r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){setLive(false);toast('Das Mikrofon geht hier nicht. Erlaube es, oder öffne die Seite in Safari.')}if(e.error==='aborted')text=''};
+  r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){setLive(false);noMic()}if(e.error==='aborted')text=''};
   r.onend=()=>{clearTimeout(pause);rec=null;if(live&&text&&!busy&&!talking)ask(text);else setTimeout(listen,400)};
   rec=r;try{r.start()}catch{rec=null;setLive(false)}
 }
 function setLive(on){live=on;$('live').classList.toggle('on',on);$('live').setAttribute('aria-pressed',on);if(on)listen();else rec?.abort();status()}
-$('live').onclick=()=>{if(live){stopAll();return setLive(false)}if(!SR)return toast('Dieser Browser kann keine Spracherkennung.');if(!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}unlock();setLive(true)};
+$('live').onclick=()=>{if(live){stopAll();return setLive(false)}if(!SR)return noMic();if(!inClaude&&!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}unlock();setLive(true)};
 
 /* ---------- Einstellungen ---------- */
 function showChat(on){$('panel').hidden=!on;$('desk').classList.toggle('chat',on);$('chat').classList.toggle('on',on);$('chat').setAttribute('aria-pressed',on);store.set('chat',on?'':'zu')}
@@ -758,14 +881,21 @@ $('key').oninput=()=>{store.set('key',$('key').value.trim());status()};$('traypo
 $('voicesel').onchange=()=>{store.set('voicename',$('voicesel').value);speechSynthesis.cancel();say('So klinge ich.')};
 async function settings(){
   const v=voices(),now=voice();$('voicesel').replaceChildren(...(v.length?v.map(x=>{const o=el('option','',x.name);o.value=x.name;o.selected=x===now;return o}):[el('option','','Standard')]));bakInfo();
+  if(inClaude){$('offline').textContent=cloudNote||'Deine Notizen liegen in deinem Claude-Konto und sind auf jedem Gerät da, auf dem du den Tutor in Claude öffnest.';return $('dlg').showModal()}
   let ready=false;try{ready=!!navigator.serviceWorker?.controller&&!!await caches.match('app.js')}catch{}
   const home=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   $('offline').textContent=(ready?'Die App ist auf diesem Gerät gespeichert und startet auch ohne Internet.':'Die App ist noch nicht für offline gespeichert. Lass sie mit Internet kurz offen und öffne sie dann neu.')+(home?'':' Leg sie über „Teilen“ und „Zum Home-Bildschirm“ ab, damit das iPad deine Notizen nicht aufräumt.');
   $('dlg').showModal();
 }
 $('libset').onclick=settings;
-if('serviceWorker' in navigator&&location.protocol!=='file:'){
+if(!inClaude&&'serviceWorker' in navigator&&location.protocol!=='file:'){
   const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Neue Version ist da','Laden',async()=>{await flush();location.reload()})});
 }
+document.body.classList.toggle('inclaude',inClaude);
+$('plansw').href=LINKS.claude;$('keysw').href=LINKS.home;$(inClaude?'plansw':'keysw').classList.add('on');$(inClaude?'plansw':'keysw').removeAttribute('href');
+/* Nach dem Neuladen durch eine neue Version da weitermachen, wo du warst */
+let was=null;
+function resume(){if(!was?.b)return;for(const f of lib.folders){const b=f.books.find(x=>x.id===was.b);if(b){folder=f;openBook(b).then(()=>$('q').value=was.q||'')}}was=null}
+try{window.claude?.hot?.snapshot?.(()=>({b:book?.id,q:$('q').value}));window.claude?.hot?.ready?.(d=>{was=d;if(lib.folders.length&&!book)resume()})}catch{}
 applySettings();setTool('pen');undoState();start();

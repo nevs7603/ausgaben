@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Tutor">
 <meta name="theme-color" content="#1e2024">
 <title>Tutor</title>
+<meta name="claude:search" content="Digitales Notizbuch mit eingebautem Tutor. Man schreibt mit dem Stift auf karierte, linierte oder leere Blätter, sortiert sie in Ordner und Notizbücher, fügt Aufgaben als Bild oder PDF ein und lässt Claude die Rechnung prüfen. Claude kreist Fehler auf dem Blatt ein. Dunkle Oberfläche, weißes Papier, ähnlich einer Notizen-App für Tablets.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -93,15 +94,19 @@
 
 <dialog id="over"><div class="row"><h3>Blätter</h3><span class="gap"></span><button data-close>Fertig</button></div><div id="thumbs"></div></dialog>
 
+<dialog id="pastedlg"><h3>Bild einfügen</h3><p>Halte den Finger auf das Feld und wähle „Einsetzen“.</p><div id="pastebox" contenteditable="true" role="textbox" aria-label="Bild hier einsetzen"></div><div class="row"><span class="gap"></span><button data-close>Abbrechen</button></div></dialog>
 <dialog id="choose"><h3></h3><p></p><div class="row"></div></dialog>
 
 <dialog id="dlg">
   <div class="row"><h3>Einstellungen</h3><span class="gap"></span><button data-close class="solid">Fertig</button></div>
+  <h4>Wo nutzt du den Tutor?</h4>
+  <div class="seg two"><a id="plansw" target="_blank" rel="noopener">In Claude<small>mit deinem Abo</small></a><a id="keysw" target="_blank" rel="noopener">Home-Bildschirm<small>mit API-Schlüssel</small></a></div>
+  <p>Ein Tipp öffnet die andere Version. Jede hat ihre eigenen Notizen. Mit „Sicherung erstellen“ und „Sicherung einspielen“ nimmst du sie mit.</p>
   <h4>Tutor</h4>
-  <label for="key">Anthropic API-Schlüssel</label><input id="key" type="password" autocomplete="off" placeholder="sk-ant-…">
-  <p>Bleibt auf diesem Gerät und geht nur an Anthropic. Jede Frage kostet API-Guthaben.</p>
-  <label for="model">Modell</label><select id="model"><option value="claude-sonnet-5-6">Sonnet – schneller und günstiger</option><option value="claude-opus-5-6">Opus – gründlicher</option></select>
-  <label for="voicesel">Stimme</label><select id="voicesel"></select>
+  <label for="key" class="k">Anthropic API-Schlüssel</label><input id="key" class="k" type="password" autocomplete="off" placeholder="sk-ant-…">
+  <p class="k">Bleibt auf diesem Gerät und geht nur an Anthropic. Jede Frage kostet API-Guthaben.</p>
+  <label for="model">Modell</label><select id="model"><option value="claude-sonnet-5-6">Sonnet – schneller, verbraucht weniger</option><option value="claude-opus-5-6">Opus – gründlicher</option></select>
+  <label for="voicesel" class="k">Stimme</label><select id="voicesel" class="k"></select>
   <label class="sw"><span>Antworten vorlesen</span><input id="voice" type="checkbox"></label>
   <h4>Schreiben</h4>
   <label for="traypos">Werkzeugleiste</label><select id="traypos"><option value="oben">Oben</option><option value="links">Links</option><option value="rechts">Rechts</option></select>
@@ -113,7 +118,7 @@
   <p id="offline"></p>
   <div class="row"><button id="backup">Sicherung erstellen</button><button id="restore">Sicherung einspielen</button></div>
   <p id="lastbak"></p>
-  <label class="sw"><span>API-Schlüssel mitsichern<small>Dann die Datei nicht weitergeben</small></span><input id="bakkey" type="checkbox"></label>
+  <label class="sw k"><span>API-Schlüssel mitsichern<small>Dann die Datei nicht weitergeben</small></span><input id="bakkey" type="checkbox"></label>
 </dialog>
 </body>
 </html>

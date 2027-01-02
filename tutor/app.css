@@ -175,6 +175,11 @@ dialog>.row:first-child{margin-top:0}
 .seg{display:flex;background:var(--desk);border-radius:13px;padding:3px}
 .seg button{flex:1;height:40px;border-radius:10px;font-weight:600;color:var(--mute)}
 .seg .on{background:var(--raise);color:var(--text)}
+#dlg .seg{margin-top:10px}
+.two a{flex:1;padding:9px 6px;border-radius:10px;text-align:center;text-decoration:none;font-weight:600;color:var(--blue)}
+.two small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.inclaude .k{display:none!important}
+#pastebox{height:110px;margin-top:16px;border-radius:12px;background:var(--desk);outline-offset:-2px;-webkit-user-select:text;user-select:text}
 #over{width:min(820px,94vw)}
 #thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:22px 18px;margin-top:20px;align-items:end}
 #thumbs>div{position:relative;text-align:center;color:var(--mute);font-size:15px}
