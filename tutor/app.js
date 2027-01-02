@@ -190,7 +190,13 @@ function travel(from,to){
   if(pages.includes(s.pg)){to.push(snap(s.pg));s.pg.strokes=s.strokes;s.pg.images=s.images;redraw(s.pg);touch(s.pg);const i=pages.indexOf(s.pg),t=tops[i];if(t>stage.scrollTop+stage.clientHeight||t+els[i].h<stage.scrollTop)goTo(i,true)}
   undoState();
 }
-$('undo').onclick=()=>travel(undos,redos);$('redo').onclick=()=>travel(redos,undos);
+/* Knöpfe reagieren beim Berühren, nicht erst beim Loslassen. touchstart wird abgefangen,
+   weil iPadOS schnelle Tipps sonst als Doppeltipp deutet und den zweiten verschluckt. */
+const quiet=b=>b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+function fast(b,fn){let at=-1e9;quiet(b);
+  b.addEventListener('pointerdown',e=>{if(e.button>0||b.disabled)return;at=performance.now();fn()});
+  b.addEventListener('click',e=>{if(e.detail===0||performance.now()-at>700)fn()})}
+fast($('undo'),()=>travel(undos,redos));fast($('redo'),()=>travel(redos,undos));
 
 /* ---------- Werkzeuge ---------- */
 let tool='pen',prevTool='pen';
@@ -198,23 +204,27 @@ let kit={pen:{c:'ink',w:2.6},marker:{c:'yellow',w:22}};
 try{kit={...kit,...JSON.parse(store.get('kit'))}}catch{}
 const TOOLS=['pen','marker','eraser','lasso','laser'];
 function setTool(t){
+  if(t!==tool&&activeId!==null)finish();
   if(t!==tool&&tool!=='eraser')prevTool=tool;
   tool=t;for(const k of TOOLS){$(k).classList.toggle('on',k===t);$(k).setAttribute('aria-pressed',k===t)}
-  if(t!=='lasso')clearSel();drawOpts();
+  if(t!=='lasso')clearSel();if(t!=='laser')laserOff();drawOpts();
 }
+/* Farben und Stärken: Knöpfe bleiben stehen, es wechselt nur die Markierung */
+let optKey='',optBtns=[];
 function drawOpts(){
-  const dark=isDark(),box=$('opts'),k=tool==='marker'?'marker':'pen',set=kit[k],pal=k==='marker'?MARKS:INKS;
+  const dark=isDark(),k=tool==='marker'?'marker':'pen',set=kit[k],key=k+dark;
   $('pen').style.setProperty('--c',INKS[kit.pen.c][kit.pen.c==='ink'?1:0]);$('marker').style.setProperty('--c',MARKS[kit.marker.c][0]);
-  const use=(o)=>{Object.assign(set,o);store.set('kit',JSON.stringify(kit));setTool(k)};
-  const names={ink:'Dunkelblau',blue:'Blau',red:'Rot',green:'Grün',gray:'Grau',yellow:'Gelb',lime:'Hellgrün',sky:'Hellblau',pink:'Rosa',peach:'Orange'};
-  const on=tool===k;
-  const cols=Object.keys(pal).map(c=>{const b=el('button','col'+(on&&set.c===c?' on':'')),i=el('i');i.style.setProperty('--c',pal[c][k==='pen'&&dark?1:0]);b.append(i);b.setAttribute('aria-label',names[c]);b.onclick=()=>use({c});return b});
-  const wids=(k==='marker'?[12,22,34]:[1.7,2.6,4.6]).map((w,n)=>{const b=el('button','wid'+(on&&set.w===w?' on':'')),i=el('i');i.style.height=[2,4,8][n]+'px';b.append(i);b.setAttribute('aria-label',['Dünn','Mittel','Dick'][n]);b.onclick=()=>use({w});return b});
-  box.replaceChildren(...cols,el('hr'),...wids);
+  if(key!==optKey){
+    optKey=key;optBtns=[];const pal=k==='marker'?MARKS:INKS,add=(cls,label,o,style)=>{const b=el('button',cls),i=el('i');style(i.style);b.append(i);b.setAttribute('aria-label',label);fast(b,()=>{Object.assign(kit[k],o);store.set('kit',JSON.stringify(kit));setTool(k)});optBtns.push({b,o});return b};
+    const names={ink:'Dunkelblau',blue:'Blau',red:'Rot',green:'Grün',gray:'Grau',yellow:'Gelb',lime:'Hellgrün',sky:'Hellblau',pink:'Rosa',peach:'Orange'};
+    $('opts').replaceChildren(...Object.keys(pal).map(c=>add('col',names[c],{c},x=>x.setProperty('--c',pal[c][k==='pen'&&dark?1:0]))),el('hr'),
+      ...(k==='marker'?[12,22,34]:[1.7,2.6,4.6]).map((w,n)=>add('wid',['Dünn','Mittel','Dick'][n],{w},x=>x.height=[2,4,8][n]+'px')));
+  }
+  for(const {b,o} of optBtns){const on=tool===k&&(o.c?set.c===o.c:set.w===o.w);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 }
-for(const t of ['pen','marker','lasso','laser'])$(t).onclick=()=>setTool(t);
+for(const t of ['pen','marker','lasso','laser'])fast($(t),()=>setTool(t));
 /* Radierer: antippen schaltet um, gedrückt halten radiert nur solange */
-{let at=0,was='pen';
+{let at=0,was='pen';quiet($('eraser'));
  $('eraser').addEventListener('pointerdown',e=>{at=performance.now();was=tool;try{$('eraser').setPointerCapture(e.pointerId)}catch{}setTool('eraser')});
  const up=()=>{if(!at)return;const held=performance.now()-at>380;at=0;if(activeId!==null)finish();if(was==='eraser')setTool(prevTool);else if(held)setTool(was)};
  $('eraser').addEventListener('pointerup',up);$('eraser').addEventListener('pointercancel',up);
@@ -249,7 +259,7 @@ function down(e){
   if(tool==='pen'||tool==='marker'){
     stroke={t:tool,...kit[tool],p:[]};shaped=false;addPoint(q);ctx.setTransform(p.k,0,0,p.k,0,0);hold(q);
   }else if(tool==='eraser'){erased=false;eraseFrom=q;eraseAt(q,q)}
-  else if(tool==='laser'){strokeNo++;laserAt(q)}
+  else if(tool==='laser')laserDown(q,e.timeStamp)
   else lassoDown(q);
 }
 function move(e){
@@ -261,7 +271,7 @@ function move(e){
     if(!moved)return;const b=stroke.p.length/3;
     ink(ctx,stroke,isDark(),Math.max(1,a),b,false);drawTail(e);hold(pos(e));
   }else if(tool==='eraser'){for(const x of list){const q=pos(x);eraseAt(eraseFrom,q);eraseFrom=q}}
-  else if(tool==='laser')for(const x of list)laserAt(pos(x));
+  else if(tool==='laser'){if(ray)for(const x of list)laserTo(pos(x),x.timeStamp||e.timeStamp)}
   else lassoMove(pos(e));
 }
 function finish(e){
@@ -273,12 +283,12 @@ function finish(e){
     ctx.globalCompositeOperation='source-over';
     remember(pg);pg.strokes=[...pg.strokes,makeStroke(stroke.t,stroke.c,stroke.w,stroke.p)];stroke=null;touch(pg);
   }else if(tool==='eraser'){wipeAll();if(erased){touch(paper.pg);if(store.get('autoback')==='1')setTool(prevTool)}}
-  else if(tool==='lasso')lassoUp();
+  else if(tool==='lasso')lassoUp();else if(ray)laserUp();
   if(queue.size&&!pumping){pumping=true;requestAnimationFrame(pump)}
 }
 function cancelStroke(){
   clearTimeout(holdTimer);if(stroke){wipe(tail);tail=null;const b=bounds(stroke.p,stroke.w);stroke=null;redraw(paper.pg,b)}
-  activeId=null;loop=null;if(drag)dropSel();wipeAll();
+  activeId=null;loop=null;if(drag)dropSel();if(ray)laserUp();wipeAll();
 }
 stack.addEventListener('pointerdown',down);stack.addEventListener('pointermove',move);
 stack.addEventListener('pointerup',finish);stack.addEventListener('pointercancel',finish);
@@ -327,14 +337,31 @@ function eraseAt(a,b){
     if(p===paper&&activeId!==null&&tool==='eraser'&&eraseFrom){wipeAll();octx.strokeStyle='#8b919c';octx.lineWidth=1.5;octx.beginPath();octx.arc(eraseFrom[0],eraseFrom[1],R,0,7);octx.stroke()}})}
 }
 
-/* Laserpointer */
-let trail=[],glowing=false,strokeNo=0;
-function laserAt(q){trail.push({x:q[0],y:q[1],t:performance.now(),n:strokeNo});if(!glowing){glowing=true;requestAnimationFrame(glow)}}
-function glow(){
-  const now=performance.now();wipeAll();trail=trail.filter(q=>now-q.t<850);octx.lineCap='round';
-  for(const [w,a] of [[17,.16],[6.5,.95]])for(let i=1;i<trail.length;i++){const p=trail[i-1],q=trail[i];if(p.n!==q.n)continue;octx.strokeStyle=`rgba(255,45,85,${a*(1-(now-q.t)/850)})`;octx.lineWidth=w;octx.beginPath();octx.moveTo(p.x,p.y);octx.lineTo(q.x,q.y);octx.stroke()}
-  const h=trail[trail.length-1];if(activeId!==null&&tool==='laser'){const q=h||glow.last;if(q){glow.last=q;octx.fillStyle='#ff2d55';octx.beginPath();octx.arc(q.x,q.y,8,0,7);octx.fill()}}
-  if(trail.length||(activeId!==null&&tool==='laser'))requestAnimationFrame(glow);else{glowing=false;wipeAll()}
+/* Laserpointer: weißer Kern, roter Rand, Schein. Langsam = dick, schnell = dünn.
+   Drei Ebenen, auf die nur das neue Stück kommt; das Ausblenden macht der Browser. */
+const LASER='#ea3323',lz=el('div');lz.id='lz';
+const beam=[['glow',.25,1.5],['rim',1.5,1],['core',1.5,.42]].map(([n,k,f])=>{const c=document.createElement('canvas');c.className=n;c.width=c.height=0;lz.append(c);return{c,x:c.getContext('2d'),k,f}});
+let ray=null,laserTimer=0,fading=false;
+function laserClear(){clearTimeout(laserTimer);fading=false;lz.classList.remove('out');for(const b of beam){b.x.setTransform(1,0,0,1,0,0);b.x.clearRect(0,0,b.c.width,b.c.height)}}
+function laserOff(){if(!beam[1].c.width)return;laserClear();ray=null;for(const b of beam)b.c.width=b.c.height=0;lz.remove()}
+function laserDown(q,t){
+  clearTimeout(laserTimer);if(fading||lz.parentNode!==paper.d)laserClear();
+  if(lz.parentNode!==paper.d)paper.d.append(lz);
+  for(const b of beam){const w=Math.round(W*b.k),h=Math.round(H*b.k);if(b.c.width!==w||b.c.height!==h){b.c.width=w;b.c.height=h}b.x.setTransform(b.k,0,0,b.k,0,0);b.x.lineCap=b.x.lineJoin='round';b.x.strokeStyle=b.x.fillStyle=b.f<.5?'#fff':LASER}
+  ray={x:q[0],y:q[1],mx:q[0],my:q[1],t,w:7};
+  for(const b of beam){b.x.beginPath();b.x.arc(q[0],q[1],ray.w*b.f/2,0,7);b.x.fill()}
+}
+function laserTo(q,t){
+  const r=ray,d=Math.hypot(q[0]-r.x,q[1]-r.y);if(d<1)return;
+  const v=d/Math.max(1,t-r.t);r.w+=(2.8+10*Math.exp(-v/.9)-r.w)*Math.min(.3,d/40);
+  const mx=(r.x+q[0])/2,my=(r.y+q[1])/2;
+  for(const b of beam){b.x.lineWidth=r.w*b.f+(b.f>1?5:0);b.x.beginPath();b.x.moveTo(r.mx,r.my);b.x.quadraticCurveTo(r.x,r.y,mx,my);b.x.stroke()}
+  r.x=q[0];r.y=q[1];r.mx=mx;r.my=my;r.t=t;
+}
+function laserUp(){
+  const r=ray;ray=null;if(!r)return;
+  for(const b of beam){b.x.lineWidth=r.w*b.f+(b.f>1?5:0);b.x.beginPath();b.x.moveTo(r.mx,r.my);b.x.lineTo(r.x,r.y);b.x.stroke()}
+  laserTimer=setTimeout(()=>{fading=true;lz.classList.add('out');laserTimer=setTimeout(laserClear,480)},1000);
 }
 
 /* Lasso: auswählen, verschieben, Größe ändern */
@@ -509,7 +536,7 @@ async function exportPdf(){
     $('toast').hidden=true;await hand(new File([doc.output('blob')],clean(name)+'.pdf',{type:'application/pdf'}),'PDF ist fertig','Wähle im nächsten Schritt „In Dateien sichern“ oder eine App.');
   }catch{toast('Das PDF konnte nicht erstellt werden.')}
 }
-const SETTINGS=['model','voice','voicename','shapes','autoback','lefty','finger','paper','chat','kit'];
+const SETTINGS=['model','voice','voicename','shapes','autoback','tray','finger','paper','chat','kit'];
 async function backup(){
   try{
     await flush();await saveLib();for(const fo of lib.folders)for(const b of fo.books)await bookDoc(b.id);const keys=await tx('readonly',s=>s.getAllKeys()),vals=await tx('readonly',s=>s.getAll()),rec={};
@@ -590,7 +617,7 @@ async function openBook(b){
   $('log').replaceChildren();$('title').textContent=b.name;$('lib').hidden=true;$('desk').hidden=false;lastW=stage.clientWidth;
   build();pageNo();setTool('pen');goTo(cur);status();if(d.fresh)pages.forEach(touch);else touch();
 }
-function leave(){setLive(false);stopAll();clearSel();if(!book)return;const b=book;const pg=pages[0];try{b.thumb=miniature(pg,300).toDataURL('image/jpeg',.7)}catch{}const done=flush();book=null;paper=null;io.disconnect();queue.clear();els=[];pages=[];stack.replaceChildren();imgs.clear();return done}
+function leave(){setLive(false);stopAll();clearSel();laserOff();if(!book)return;const b=book;const pg=pages[0];try{b.thumb=miniature(pg,300).toDataURL('image/jpeg',.7)}catch{}const done=flush();book=null;paper=null;io.disconnect();queue.clear();els=[];pages=[];stack.replaceChildren();imgs.clear();return done}
 $('home').onclick=()=>{leave();showLib()};
 
 /* ---------- Claude zeigt auf dem Blatt ---------- */
@@ -614,7 +641,7 @@ async function present(marks){
     let speaking=true;say(m.sagen||m.text).then(()=>speaking=false);const t0=performance.now();
     await new Promise(res=>{(function frame(){
       if(my!==run)return res();const t=performance.now()-t0,a=t/330;wipeAll();done.forEach(d=>ring(d.e,d.c));ring(e,c);
-      for(let i=10;i>=0;i--){const q=a-i*.07;octx.beginPath();octx.arc(e.cx+e.rx*Math.cos(q),e.cy+e.ry*Math.sin(q),8-i*.5,0,7);octx.fillStyle=`rgba(255,45,85,${1-i/11})`;octx.fill()}
+      octx.lineCap='round';for(const [w,col] of [[20,'rgba(234,51,35,.14)'],[15,'rgba(234,51,35,.2)'],[10,LASER],[4,'#fff']]){octx.beginPath();octx.ellipse(e.cx,e.cy,e.rx,e.ry,0,a-.8,a);octx.lineWidth=w;octx.strokeStyle=col;octx.stroke()}
       if(t<2200||speaking)requestAnimationFrame(frame);else res()})()});
     done.push({e,c});
   }
@@ -720,14 +747,14 @@ $('live').onclick=()=>{if(live){stopAll();return setLive(false)}if(!SR)return to
 /* ---------- Einstellungen ---------- */
 function showChat(on){$('panel').hidden=!on;$('desk').classList.toggle('chat',on);$('chat').classList.toggle('on',on);$('chat').setAttribute('aria-pressed',on);store.set('chat',on?'':'zu')}
 $('chat').onclick=()=>showChat($('panel').hidden);
-const SW={voice:['aus',false],shapes:['aus',false],autoback:['1',true],lefty:['1',true],finger:['1',true],darkpaper:['dunkel',true,'paper'],bakkey:['1',true]};
+const SW={voice:['aus',false],shapes:['aus',false],autoback:['1',true],finger:['1',true],darkpaper:['dunkel',true,'paper'],bakkey:['1',true]};
 function applySettings(){
   for(const id in SW){const [v,on,k]=SW[id];$(id).checked=(store.get(k||id)===v)===on}
   $('key').value=store.get('key');if(store.get('model'))$('model').value=store.get('model');
-  document.body.classList.toggle('lefty',store.get('lefty')==='1');document.body.classList.toggle('darkpaper',isDark());showChat(store.get('chat')!=='zu');drawOpts();status();
+  const at=store.get('tray')||'oben';$('traypos').value=at;$('desk').dataset.tray=at;document.body.classList.toggle('darkpaper',isDark());showChat(store.get('chat')!=='zu');drawOpts();status();
 }
 for(const id in SW)$(id).onchange=()=>{const [v,on,k]=SW[id];store.set(k||id,$(id).checked===on?v:'');applySettings();if(id==='darkpaper')els.forEach(p=>{if(p.ctx)paint(p)})};
-$('key').oninput=()=>{store.set('key',$('key').value.trim());status()};$('model').onchange=()=>store.set('model',$('model').value);
+$('key').oninput=()=>{store.set('key',$('key').value.trim());status()};$('traypos').onchange=()=>{store.set('tray',$('traypos').value);applySettings()};$('model').onchange=()=>store.set('model',$('model').value);
 $('voicesel').onchange=()=>{store.set('voicename',$('voicesel').value);speechSynthesis.cancel();say('So klinge ich.')};
 async function settings(){
   const v=voices(),now=voice();$('voicesel').replaceChildren(...(v.length?v.map(x=>{const o=el('option','',x.name);o.value=x.name;o.selected=x===now;return o}):[el('option','','Standard')]));bakInfo();

@@ -52,7 +52,7 @@
       <button id="marker" class="tool" aria-label="Textmarker"><svg viewBox="0 0 96 26"><path class="bd" d="M0 1h56v24H0z"/><path class="hi" d="M0 4h56v5H0z"/><path class="ac" d="M38 1h9v24h-9z"/><path class="tp" d="M56 1l14 5v14l-14 5z"/><path class="ac" d="M70 7l15 2v11l-15-1z"/></svg></button>
       <button id="eraser" class="tool" aria-label="Radierer. Gedrückt halten: nur kurz radieren"><svg viewBox="0 0 96 26"><path class="bd" d="M0 2h58v22H0z"/><path class="hi" d="M0 5h58v5H0z"/><path d="M52 2h6v22h-6z" fill="#8b919c"/><path d="M58 2h17q9 0 9 11t-9 11H58z" fill="#f39aa6"/><path d="M58 5h18q5 1 6 5H58z" fill="#f9bcc4"/></svg></button>
       <button id="lasso" class="tool" aria-label="Lasso: auswählen und verschieben"><svg viewBox="0 0 96 26"><path class="bd" d="M0 4h62v18H0z"/><path class="hi" d="M0 6h62v4H0z"/><path d="M42 22l6-18h5l-6 18zM52 22l6-18h4v3l-5 15z" fill="#4b93ff"/><path class="tp" d="M62 4l12 5v8l-12 5z"/><ellipse cx="83" cy="13" rx="8" ry="6" fill="none" stroke="#4b93ff" stroke-width="2.4" stroke-dasharray="4 2.6"/></svg></button>
-      <button id="laser" class="tool" aria-label="Laserpointer"><svg viewBox="0 0 96 26"><path d="M0 7h66v12H0z" fill="#747b87"/><path d="M0 8.5h66v3H0z" fill="#a4abb6"/><path d="M66 9h8v8h-8z" fill="#4c525c"/><circle cx="84" cy="13" r="8" fill="#ff3b5c" opacity=".28"/><circle cx="84" cy="13" r="4" fill="#ff3b5c"/></svg></button>
+      <button id="laser" class="tool" aria-label="Laserpointer"><svg viewBox="0 0 96 26"><path d="M0 7h66v12H0z" fill="#747b87"/><path d="M0 8.5h66v3H0z" fill="#a4abb6"/><path d="M66 9h8v8h-8z" fill="#4c525c"/><circle cx="84" cy="13" r="8" fill="#ea3323" opacity=".28"/><circle cx="84" cy="13" r="4" fill="#ea3323"/></svg></button>
       <div id="opts"></div>
       <div class="undo">
         <button id="undo" class="ib" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 016 6"/></svg></button>
@@ -104,9 +104,9 @@
   <label for="voicesel">Stimme</label><select id="voicesel"></select>
   <label class="sw"><span>Antworten vorlesen</span><input id="voice" type="checkbox"></label>
   <h4>Schreiben</h4>
+  <label for="traypos">Werkzeugleiste</label><select id="traypos"><option value="oben">Oben</option><option value="links">Links</option><option value="rechts">Rechts</option></select>
   <label class="sw"><span>Formen begradigen<small>Am Ende des Strichs kurz stillhalten</small></span><input id="shapes" type="checkbox"></label>
   <label class="sw"><span>Nach dem Radieren zurück zum Stift</span><input id="autoback" type="checkbox"></label>
-  <label class="sw"><span>Werkzeuge rechts<small>Für Linkshänder</small></span><input id="lefty" type="checkbox"></label>
   <label class="sw"><span>Mit dem Finger zeichnen</span><input id="finger" type="checkbox"></label>
   <label class="sw"><span>Dunkles Papier</span><input id="darkpaper" type="checkbox"></label>
   <h4>Daten</h4>

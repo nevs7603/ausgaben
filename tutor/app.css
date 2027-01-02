@@ -57,18 +57,19 @@ h1,h2,h3,h4{font-family:var(--round);font-weight:650;line-height:1.2}
 #live.on{background:#d6323f;color:#fff}
 #live.on i{background:#fff;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.25}}
-main{flex:1;display:flex;min-height:0}
-.lefty main{flex-direction:row-reverse}
+main{flex:1;min-height:0;display:grid;grid-template:"tray tray" auto "stage panel" minmax(0,1fr)/minmax(0,1fr) auto}
+#tray{grid-area:tray}#stage{grid-area:stage}#panel{grid-area:panel}
+[data-tray=links] main{grid-template:"tray stage panel" minmax(0,1fr)/auto minmax(0,1fr) auto}
+[data-tray=rechts] main{grid-template:"panel stage tray" minmax(0,1fr)/auto minmax(0,1fr) auto}
 
 /* Werkzeugablage: das gewählte Werkzeug schiebt sich aufs Blatt */
-#tray{position:relative;z-index:2;width:68px;flex:none;background:var(--panel);padding:10px 0 calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column}
-.tool{position:relative;width:100px;height:49px;display:block;text-align:left;pointer-events:auto}
-.tool svg{position:absolute;left:0;top:9px;width:108px;height:30px;stroke:none;transform:translateX(-48px);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+#tray{position:relative;z-index:2;background:var(--panel);display:flex;flex-direction:column;width:68px;padding:10px 0 calc(env(safe-area-inset-bottom) + 10px)}
+.tool{position:relative;display:block;width:68px;height:49px;flex:none}
+.tool svg{position:absolute;left:0;top:9px;width:108px;height:30px;stroke:none;pointer-events:none;transform:translateX(-48px);transition:transform .09s ease-out}
 .tool.on svg{transform:translateX(-14px)}
-.tool{width:68px}
 .bd{fill:#4a505b}.hi{fill:#69707d}.tp{fill:#c9ced6}.ac{fill:var(--c,#4b93ff)}
-.lefty .tool svg{left:auto;right:0;transform:translateX(48px) scaleX(-1)}
-.lefty .tool.on svg{transform:translateX(14px) scaleX(-1)}
+[data-tray=rechts] .tool svg{left:auto;right:0;transform:translateX(48px) scaleX(-1)}
+[data-tray=rechts] .tool.on svg{transform:translateX(14px) scaleX(-1)}
 #opts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;justify-items:center;gap:1px}
 #opts button{width:48px;height:33px;display:grid;place-items:center;border-radius:10px}
 #opts .col i{width:21px;height:21px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #ffffff2e}
@@ -79,12 +80,27 @@ main{flex:1;display:flex;min-height:0}
 #opts .wid.on{background:var(--raise)}
 #opts hr{width:30px;border:0;border-top:1px solid var(--line);margin:6px 0}
 .undo{margin-top:auto;display:grid;justify-items:center}
+/* Leiste oben: die Stifte hängen mit der Spitze nach unten */
+[data-tray=oben] #tray{flex-direction:row;align-items:center;justify-content:center;width:auto;height:52px;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+[data-tray=oben] .tool{width:50px;height:52px}
+[data-tray=oben] .tool svg{left:50%;top:0;transform-origin:0 0;transform:translate(15px,-61px) rotate(90deg)}
+[data-tray=oben] .tool.on svg{transform:translate(15px,-36px) rotate(90deg)}
+[data-tray=oben] #opts{display:flex;align-items:center;margin:0 0 0 12px;padding:0 0 0 10px;border-top:0;border-left:1px solid var(--line)}
+[data-tray=oben] #opts .col{width:40px;height:46px}
+[data-tray=oben] #opts .wid{width:44px;height:38px}
+[data-tray=oben] #opts hr{width:0;height:28px;border-top:0;border-left:1px solid var(--line);margin:0 9px}
+[data-tray=oben] .undo{display:flex;margin:0 0 0 12px;padding-left:8px;border-left:1px solid var(--line)}
 
-#stage{position:relative;flex:1;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#stage{position:relative;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #pages{display:flex;flex-direction:column;align-items:center;gap:18px;min-width:100%;width:max-content;padding:16px 36px 0;transform-origin:0 0}
 .paper{position:relative;flex:none;background:#fff;border-radius:3px;contain:layout paint size}
 .darkpaper .paper{background:#26282e}
 .paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-x pan-y}
+#tray button{touch-action:none}
+#lz{position:absolute;inset:0;pointer-events:none;will-change:opacity}
+#lz.out{opacity:0;transition:opacity .45s ease-out}
+.paper #lz canvas{pointer-events:none}
+#lz .glow{filter:blur(5px);opacity:.5}
 .paper #ov{pointer-events:none;transform-origin:0 0}
 #pull{height:120px;display:grid;place-items:center;color:var(--mute);font-size:15px;position:sticky;left:0}
 #pull span{padding:9px 18px;border-radius:20px}
@@ -98,7 +114,7 @@ main{flex:1;display:flex;min-height:0}
 .note{position:absolute;max-width:min(300px,60%);padding:9px 13px;border-radius:12px;background:#c42a35;color:#fff;font-size:15px;line-height:1.35;font-weight:500;pointer-events:none;box-shadow:0 3px 12px #0004}
 .note.richtig{background:#177a45}.note.hinweis{background:#2463c4}
 
-#panel{width:320px;flex:none;display:flex;flex-direction:column;background:var(--panel);min-height:0}
+#panel{width:320px;display:flex;flex-direction:column;background:var(--panel);min-height:0}
 #status{display:flex;align-items:center;min-height:46px;padding:4px 10px 0 16px;color:var(--mute);font-size:15px}
 #status span{flex:1;min-width:0}
 #stop{height:34px;padding:0 13px;border-radius:10px;background:var(--raise);color:var(--text);font-weight:600}
@@ -113,10 +129,10 @@ main{flex:1;display:flex;min-height:0}
 .send{width:42px;height:42px;border-radius:14px;background:var(--fill);color:#fff;display:grid;place-items:center;flex:none}
 .send svg{width:22px;height:22px}
 @media (orientation:portrait){
-  main{flex-wrap:wrap}#tray,#stage{height:100%}
-  #desk.chat #tray,#desk.chat #stage{height:68%}#desk.chat #panel{height:32%}
-  #panel{width:100%}#stage{width:calc(100% - 68px);flex:none}#tray{overflow:visible}
-  #desk.chat #tray{height:68%}
+  main{grid-template:"tray" auto "stage" minmax(0,1fr) "panel" auto/minmax(0,1fr)}
+  [data-tray=links] main{grid-template:"tray stage" minmax(0,1fr) "panel panel" auto/auto minmax(0,1fr)}
+  [data-tray=rechts] main{grid-template:"stage tray" minmax(0,1fr) "panel panel" auto/minmax(0,1fr) auto}
+  #panel{width:auto;height:30vh}
 }
 @media (max-width:760px){.back span{max-width:16vw}.bar .solid,.bar .soft{padding:0 11px}}
 
