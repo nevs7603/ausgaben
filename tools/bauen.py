@@ -14,9 +14,6 @@ s=s.replace('ausgabenB','ausgabenR')
 R='''Tippe auf|Нажмите
 Nicht zu sehen?|Не видно?
 Dann zuerst hier:|Сначала нажмите сюда:
-links neben|слева от
-rechts neben|справа от
-der Adresse|адреса
 oder|или
 Kategorien und Grenzen|Категории и лимиты
 ausgegeben|потрачено
