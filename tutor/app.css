@@ -4,7 +4,8 @@
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--desk);color:var(--text);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button,input,select{font:inherit;color:inherit}
-button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+button{border:0;background:none;cursor:pointer}
+button,label,input,select,dialog,#topt,#menu{touch-action:manipulation}
 button:disabled{opacity:.3}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -110,9 +111,10 @@ main{flex:1;min-height:0;display:grid;grid-template:"tray tray" auto "stage pane
 #pull span{padding:9px 18px;border-radius:20px}
 #pull.ready span{background:var(--fill);color:#fff;font-weight:600}
 .selbox{position:absolute;border:2px dashed #2f7bf0;border-radius:4px;pointer-events:none}
-.selbox i{position:absolute;right:-11px;bottom:-11px;width:20px;height:20px;border-radius:50%;background:#2f7bf0;border:3px solid #fff}
-.selbox div{position:absolute;left:0;top:-52px;display:flex;background:var(--panel);border-radius:12px;pointer-events:auto;white-space:nowrap;box-shadow:0 3px 12px #0005}
-.selbox.low div{top:auto;bottom:-58px}
+.selbox i{position:absolute;width:14px;height:14px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;border:2.5px solid #2f7bf0}
+.selbox i.corner{width:20px;height:20px;margin:-11px 0 0 -11px;background:#2f7bf0;border:3px solid #fff}
+.selbox div{position:absolute;left:0;top:-60px;display:flex;background:var(--panel);border-radius:12px;pointer-events:auto;white-space:nowrap;box-shadow:0 3px 12px #0005}
+.selbox.low div{top:auto;bottom:-62px}
 .selbox button{height:42px;padding:0 14px;font-size:15px;font-weight:600}
 .selbox button+button{color:var(--red)}
 .note{position:absolute;max-width:min(300px,60%);padding:9px 13px;border-radius:12px;background:#c42a35;color:#fff;font-size:15px;line-height:1.35;font-weight:500;pointer-events:none;box-shadow:0 3px 12px #0004}
@@ -147,6 +149,11 @@ main{flex:1;min-height:0;display:grid;grid-template:"tray tray" auto "stage pane
 #topt .seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--desk)}
 #topt .seg button{flex:1;min-width:0;min-height:38px;border-radius:9px;font-size:15px;white-space:nowrap}
 #topt .seg button.on{background:var(--fill);color:#fff}
+#topt .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+#topt .grid button{height:44px;display:grid;place-items:center;border-radius:12px}
+#topt .grid i{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #ffffff40}
+#topt .grid .on{background:var(--desk)}
+#topt .probe{border-radius:9px;background:var(--text);margin:6px 2px}
 #topt input[type=range]{width:100%;height:30px;accent-color:var(--blue)}
 #topt .row{display:flex;align-items:center;justify-content:space-between;min-height:44px}
 #topt input[type=color]{width:52px;height:34px;border:0;padding:0;background:none}
