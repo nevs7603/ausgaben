@@ -99,6 +99,14 @@
 <dialog id="over"><div class="row"><h3>Blätter</h3><span class="gap"></span><button data-close>Fertig</button></div><div id="thumbs"></div></dialog>
 
 <dialog id="pastedlg"><h3>Bild einfügen</h3><p>Halte den Finger auf das Feld und wähle „Einsetzen“.</p><div id="pastebox" contenteditable="true" role="textbox" aria-label="Bild hier einsetzen"></div><div class="row"><span class="gap"></span><button data-close>Abbrechen</button></div></dialog>
+<dialog id="wdlg"><div class="row"><h3 id="wtitle">Wissen</h3><span class="gap"></span><button data-close>Fertig</button></div>
+  <p id="whint">Der Tutor kennt deine Chats nicht. Kopier den Auftrag in deinen Lern-Chat, dann schreibt Claude sein Wissen hierher.</p>
+  <button id="wcopy" class="solid">Auftrag für den Chat kopieren</button>
+  <textarea id="wcmd" readonly rows="5" hidden></textarea>
+  <p id="wchat"></p>
+  <label for="wown">Eigene Notizen für den Tutor</label>
+  <textarea id="wown" rows="6" placeholder="z. B. Prüfung am 20.01., erst Hinweise geben, ich verwechsle oft Vorzeichen"></textarea>
+</dialog>
 <dialog id="choose"><h3></h3><p></p><div class="row"></div></dialog>
 
 <dialog id="dlg">

@@ -840,7 +840,7 @@ function fullscreen(){
 }
 const again=()=>{const x=menuShut;menuShut=false;return x};
 $('add').onclick=()=>{if(again())return;const n=(s)=>insertPages(cur+1,[blank(s)]);menu($('add'),[['grid','Kariertes Blatt',()=>n('kariert')],['lines','Liniertes Blatt',()=>n('liniert')],['blank','Leeres Blatt',()=>n('leer')],['size','Anderes Format …',sheetDlg],null,['img','Bild',()=>$('imgfile').click()],['clip','Aus der Zwischenablage',paste],['page','PDF',()=>$('pdffile').click()]])};
-$('more').onclick=()=>{if(again())return;menu($('more'),[...(zoom!==1?[['fit','Auf Breite einpassen',()=>{zoom=1;refit()}]]:[]),...(document.fullscreenEnabled||document.webkitFullscreenEnabled?[['fit',document.fullscreenElement||document.webkitFullscreenElement?'Vollbild beenden':'Vollbild',fullscreen]]:[]),['out','Als PDF ausgeben',exportPdf],['save','Alles sichern',backup],['gear','Einstellungen',settings],null,['bin','Dieses Blatt löschen',()=>removePage(pages[cur]),'danger']])};
+$('more').onclick=()=>{if(again())return;menu($('more'),[...(zoom!==1?[['fit','Auf Breite einpassen',()=>{zoom=1;refit()}]]:[]),...(document.fullscreenEnabled||document.webkitFullscreenEnabled?[['fit',document.fullscreenElement||document.webkitFullscreenElement?'Vollbild beenden':'Vollbild',fullscreen]]:[]),...(folder?[['page','Wissen für den Tutor',wissenDlg]]:[]),['out','Als PDF ausgeben',exportPdf],['save','Alles sichern',backup],['gear','Einstellungen',settings],null,['bin','Dieses Blatt löschen',()=>removePage(pages[cur]),'danger']])};
 const choice={papers:'kariert',sizes:'a4'};
 for(const id of ['papers','sizes'])$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>mark(id,b.dataset.v));
 function mark(id,v){choice[id]=v;$(id).querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===v);b.setAttribute('aria-pressed',b.dataset.v===v)})}
@@ -996,6 +996,29 @@ function blocks(pg){
   const g=new Map();s.forEach((x,i)=>{const r=find(i),b=g.get(r);g.set(r,b?[Math.min(b[0],x.b[0]),Math.min(b[1],x.b[1]),Math.max(b[2],x.b[2]),Math.max(b[3],x.b[3])]:[...x.b])});
   return[...g.values()].sort((a,b)=>Math.round((a[1]+a[3])/90)-Math.round((b[1]+b[3])/90)||a[0]-b[0]).slice(0,220);
 }
+/* Wissen zum Fach (Ordner): selbst eingefügt, oder von einem Claude-Chat in die Datenbank der App geschrieben.
+   Die KI im Tutor kennt den Chat nicht, dieser Text ist die Brücke. */
+const fachId=name=>(name||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'allgemein';
+async function chatWissen(){
+  if(!inClaude||!folder)return'';
+  try{const db=await cap('db'),d=db&&await within(db.collection('wissen').doc(fachId(folder.name)).get(),4000);return d&&d.exists?String(d.data().text||''):''}catch{return''}
+}
+async function wissenBlock(){
+  const t=[folder?.wissen,await chatWissen()].filter(Boolean).join('\n\n').slice(0,16000);
+  return t?'\n\nHintergrundwissen aus seinem Lern-Chat zu diesem Fach (Stand, Stoff, Fehler, Lernregeln). Nutze es und halte dich an seine Lernregeln, die Antwortform oben bleibt:\n<wissen>\n'+t.replace(/<\/?wissen>/g,'')+'\n</wissen>':'';
+}
+const auftrag=()=>`Schreib alles, was mein Tutor zum Fach „${folder.name}“ aus diesem Chat wissen soll (Lernstand, behandelter Stoff, meine typischen Fehler, wichtige Formeln und Werte, Unterrichtsregeln, Prüfungstermin), in die Datenbank meines Artefakts ${LINKS.claude}: Dokument wissen/${fachId(folder.name)}, Feld "text", höchstens 12000 Zeichen. Wenn es das Dokument schon gibt, ergänze und aktualisiere es. Kannst du nicht in die Datenbank schreiben, gib mir den Text zum Einfügen.`;
+async function wissenDlg(){
+  if(!folder)return;$('wtitle').textContent='Wissen: '+folder.name;$('wown').value=folder.wissen||'';$('wcmd').hidden=true;$('wchat').textContent='';$('wcopy').hidden=$('whint').hidden=!inClaude;
+  $('wdlg').showModal();const t=await chatWissen();
+  $('wchat').textContent=!inClaude?'':t?'Aus dem Chat angekommen ('+t.length+' Zeichen): '+t.slice(0,300)+(t.length>300?' …':''):'Aus einem Chat ist noch nichts angekommen.';
+}
+$('wown').oninput=()=>{folder.wissen=$('wown').value.slice(0,12000);clearTimeout(wissenTimer);wissenTimer=setTimeout(saveLib,600)};let wissenTimer=0;
+$('wdlg').addEventListener('close',()=>{clearTimeout(wissenTimer);saveLib()});
+$('wcopy').onclick=async()=>{
+  const t=auftrag();try{await navigator.clipboard.writeText(t);toast('Kopiert. Jetzt in deinen Lern-Chat einfügen.')}
+  catch{const c=$('wcmd');c.hidden=false;c.value=t;c.focus();c.select()}
+};
 const SYSTEM=(w,h,ort)=>`Du bist persönlicher Tutor eines Ingenieurstudenten (Maschinenbau/Motorsport). Du siehst sein Blatt mit Aufgabe und handschriftlicher Rechnung und redest mit ihm auf Deutsch, per Du, kurz und direkt.
 Notizbuch: ${ort}
 
@@ -1056,7 +1079,7 @@ async function ask(question){
   try{
     const prev=pages[cur-1],use=prev&&(prev.strokes.length||prev.images.length||prev.bg)?prev:null;await loaded(pg);if(use)await loaded(use);
     const s=shot(pg,1500),bl=blocks(pg);
-    const q={system:SYSTEM(s.w,s.h,(folder?folder.name+' / ':'')+b.name),turns:history,prev:use&&shot(use,1100),cur:s,
+    const q={system:SYSTEM(s.w,s.h,(folder?folder.name+' / ':'')+b.name)+await wissenBlock(),turns:history,prev:use&&shot(use,1100),cur:s,
       text:(bl.length?'Schriftblöcke auf dem aktuellen Blatt als x1,y1,x2,y2 in Pixeln: '+bl.map((r,i)=>'b'+(i+1)+' '+r.map(v=>Math.round(v*s.k)).join(',')).join('; ')+'\n\n':'')+'Frage: '+question};
     text=await (inClaude?viaPlan:viaKey)(q,ctl.signal,t=>{const a=part(t,'antwort');if(a){out.textContent=a.trim();$('log').scrollTop=1e9}});
     if(book!==b)return;
