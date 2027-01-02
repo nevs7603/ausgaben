@@ -973,17 +973,17 @@ function placeNote(m,e){
   const X=clamp(e.cx-e.rx,10,W-w-10),opts=[[e.cx+e.rx+14,e.cy-h/2],[X,e.cy+e.ry+12],[X,e.cy-e.ry-h-12],[e.cx-e.rx-w-14,e.cy-h/2],[clamp(W-w-14,10,W),e.cy+e.ry+12]].filter(([x,y])=>x>=6&&x+w<=W-6&&y>=6&&y+h<=H-6);
   const best=opts.map(o=>[busyAt(...o),o]).sort((a,b)=>a[0]-b[0])[0];const [x,y]=best?best[1]:[X,clamp(e.cy+e.ry+12,6,H-h-6)];n.style.left=x/W*100+'%';n.style.top=y/H*100+'%';
 }
-async function present(marks){
-  const my=++run,done=[];
+async function present(marks,spoken){
+  const my=++run,done=[];let speaking=true;say(spoken).finally(()=>speaking=false);
   for(const m of marks){
     if(my!==run)return;const b=m.b,e={cx:(b[0]+b[2])/2,cy:(b[1]+b[3])/2,rx:(b[2]-b[0])/2*1.12+14,ry:(b[3]-b[1])/2*1.15+12},c=KIND[m.art]||KIND.fehler;
     const y=tops[paper.i]+e.cy/H*paper.h;if(y<stage.scrollTop+80||y>stage.scrollTop+stage.clientHeight-120)stage.scrollTo({top:Math.max(0,y-stage.clientHeight/2),behavior:'smooth'});
     if(m.text)placeNote(m,e);
-    let speaking=true;say(m.sagen||m.text).then(()=>speaking=false);const t0=performance.now();
+    const t0=performance.now(),last=m===marks[marks.length-1];
     await new Promise(res=>{(function frame(){
       if(my!==run)return res();const t=performance.now()-t0,a=t/330;wipeAll();done.forEach(d=>ring(d.e,d.c));ring(e,c);
       octx.lineCap='round';for(const [w,col] of [[20,'rgba(234,51,35,.14)'],[15,'rgba(234,51,35,.2)'],[10,LASER],[4,'#fff']]){octx.beginPath();octx.ellipse(e.cx,e.cy,e.rx,e.ry,0,a-.8,a);octx.lineWidth=w;octx.strokeStyle=col;octx.stroke()}
-      if(t<2200||speaking)requestAnimationFrame(frame);else res()})()});
+      if(t<2200||last&&speaking)requestAnimationFrame(frame);else res()})()});
     done.push({e,c});
   }
   if(my===run){wipeAll();done.forEach(d=>ring(d.e,d.c))}
@@ -1092,14 +1092,23 @@ async function ask(question){
       return r&&{b:r,art:m.art,text:m.text,sagen:m.sagen}}).filter(Boolean);
     const at=pages.indexOf(pg);if(at<0)return;if(marks.length&&els[at]!==paper)activate(at);
     talking++;const spoken=part(text,'sprache')||answer.replace(/\$[^$]*\$/g,'');
-    (marks.length?present(marks):say(spoken)).finally(()=>{talking--;status();listen()});
+    (marks.length?present(marks,spoken):say(spoken)).finally(()=>{talking--;status();listen()});
   }catch(err){
     if(err?.name==='AbortError'||err?.code==='cancelled'){if(!out.textContent)out.remove()}
     else{const c=err?.code,m=err?.message||'';out.textContent=inClaude?PLAN[c]||'Claude hat gerade nicht geantwortet. Versuch es gleich noch einmal.':problem(c,m==='Failed to fetch'||m==='Load failed'?'':m);out.classList.add('err');if($('panel').hidden)toast(out.textContent)}
   }
   finally{busy=false;abort=null;$('check').disabled=$('tip').disabled=false;status();listen()}
 }
-let tts=null;cap('tts').then(t=>tts=t);
+/* In Safari und in der Claude-App gehört der Lautsprecherknopf Claude: Er liegt über unserem und muss nach jedem Laden
+   einmal angetippt werden, sonst bleibt alles stumm. */
+let tts=null,ownSound=false,soundOn=false,unheard='',soundHint=false;
+async function useTts(t){
+  tts=t;if(!t?.soundButton)return;
+  try{t.onSound(e=>{soundOn=e.on;store.set('voice',e.on?'':'aus');sndUI();if(e.on&&unheard){const u=unheard;unheard='';say(u)}});
+    ownSound=await t.soundButton($('snd'),{tone:'dark'});$('snd').classList.toggle('fremd',ownSound);
+    if(ownSound&&!soundOn){store.set('voice','aus');sndUI()}}catch{ownSound=false}
+}
+cap('tts').then(useTts);
 function hush(){window.speechSynthesis?.cancel();try{Promise.resolve(tts?.stop()).catch(()=>{})}catch{}}
 function stopAll(){abort?.abort();clearMarks();hush()}
 $('stop').onclick=stopAll;
@@ -1110,11 +1119,18 @@ function sayHere(text){return new Promise(res=>{
   if(!window.speechSynthesis)return res();
   const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';const v=voice();if(v)u.voice=v;u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,2500+text.length*110)})}
 async function say(text){
-  if(store.get('voice')==='aus'||!text||mic)return;
-  if(tts)try{return await tts.speak(text.slice(0,1900),{language:'de'})}catch(e){if(!['not_granted','unavailable','capability_disabled'].includes(e?.code))return}
-  return sayHere(text);
+  if(!text||mic)return;
+  if(ownSound&&!soundOn){unheard=text;if(!soundHint){soundHint=true;toast('Für Ton einmal oben auf den Lautsprecher tippen.')}return}
+  if(store.get('voice')==='aus')return;
+  if(!tts)return sayHere(text);
+  try{await tts.speak(text.slice(0,1900),{language:'de'})}catch(e){
+    if(e?.code==='stopped'||e?.code==='busy')return;
+    if(e?.code==='not_granted')return toast('Vorlesen ist für den Tutor ausgeschaltet. Schalte es im Menü „Berechtigungen“ des Artefakts ein.');
+    return sayHere(text);
+  }
 }
-const unlock=()=>window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+/* iOS lässt die Gerätestimme nur sprechen, wenn sie einmal direkt aus einem Tippen gestartet wurde. */
+function unlock(){if(!window.speechSynthesis||tts)return;const u=new SpeechSynthesisUtterance('a');u.volume=0;u.lang='de-DE';speechSynthesis.resume?.();speechSynthesis.speak(u)}
 $('check').onclick=()=>{unlock();ask('Prüf meine Rechnung und zeig mir den ersten Fehler.')};
 $('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Tipp für den nächsten Schritt.')};
 $('ask').onsubmit=e=>{e.preventDefault();if(mic)return micStop();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';$('q').blur();ask(q)}};
@@ -1177,7 +1193,7 @@ function applySettings(){
   $('key').value=store.get('key');if(store.get('model'))$('model').value=store.get('model');
   const at=store.get('tray')||'oben';$('traypos').value=at;$('desk').dataset.tray=at;document.body.classList.toggle('darkpaper',isDark());showChat(store.get('chat')!=='zu');drawOpts();sndUI();status();
 }
-for(const id in SW)$(id).onchange=()=>{const [v,on,k]=SW[id];store.set(k||id,$(id).checked===on?v:'');applySettings();if(id==='voice'&&!$('voice').checked)hush();if(id==='darkpaper')requestAnimationFrame(()=>setTimeout(()=>els.forEach(p=>{if(p.ctx)paint(p)})))};
+for(const id in SW)$(id).onchange=()=>{const [v,on,k]=SW[id];store.set(k||id,$(id).checked===on?v:'');applySettings();if(id==='voice'&&!$('voice').checked){hush();tts?.mute?.()}if(id==='darkpaper')requestAnimationFrame(()=>setTimeout(()=>els.forEach(p=>{if(p.ctx)paint(p)})))};
 $('key').oninput=()=>{store.set('key',$('key').value.trim());status()};$('traypos').onchange=()=>{store.set('tray',$('traypos').value);applySettings()};$('model').onchange=()=>store.set('model',$('model').value);
 $('voicesel').onchange=()=>{store.set('voicename',$('voicesel').value);speechSynthesis.cancel();say('So klinge ich.')};
 async function settings(){
