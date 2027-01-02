@@ -1,6 +1,6 @@
 /* Die ganze App liegt auf dem Gerät. Gestartet wird immer von dort, auch ohne Netz
    oder wenn die Webseite abgeschaltet ist. Bei jeder Änderung V hochzählen. */
-const V='tutor-v5';
+const V='tutor-v6';
 const F=['./','index.html','app.css','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png',
  'lib/katex.min.css','lib/katex.min.js','lib/auto-render.min.js','lib/pdf.min.js','lib/pdf.worker.min.js','lib/jspdf.umd.min.js',
  ...["KaTeX_AMS-Regular","KaTeX_Caligraphic-Bold","KaTeX_Caligraphic-Regular","KaTeX_Fraktur-Bold","KaTeX_Fraktur-Regular","KaTeX_Main-Bold","KaTeX_Main-BoldItalic","KaTeX_Main-Italic","KaTeX_Main-Regular","KaTeX_Math-BoldItalic","KaTeX_Math-Italic","KaTeX_SansSerif-Bold","KaTeX_SansSerif-Italic","KaTeX_SansSerif-Regular","KaTeX_Script-Regular","KaTeX_Size1-Regular","KaTeX_Size2-Regular","KaTeX_Size3-Regular","KaTeX_Size4-Regular","KaTeX_Typewriter-Regular"].map(f=>'lib/fonts/'+f+'.woff2')];
