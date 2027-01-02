@@ -11,46 +11,65 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font:16px -apple-system,system-ui,sans-serif;background:#e9e9ec;color:#16161a;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
-header{display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#fff;border-bottom:1px solid #ddd;align-items:center}
-button{font:inherit;border:1px solid #ccc;background:#fff;color:inherit;border-radius:10px;padding:8px 12px}
-button.on{background:#16161a;color:#fff}
-button.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
-button:disabled{opacity:.5}
+:root{--blue:#007aff;--red:#ff3b30;--green:#34c759;--orange:#ff9500;--purple:#af52de;--teal:#30b0c7;--ink:#1d1d1f;--gray:#8e8e93;--line:#3c3c4322;--fill:#7676801f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#f2f2f7;color:var(--ink);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.3}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:#fffc;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
+.group{display:flex;align-items:center;gap:2px;background:var(--fill);border-radius:12px;padding:3px}
+.icon{width:38px;height:36px;display:grid;place-items:center;border-radius:9px;flex:none}
+.blue{color:var(--blue)}.red{color:var(--red)}.green{color:var(--green)}.orange{color:var(--orange)}.purple{color:var(--purple)}.teal{color:var(--teal)}.gray{color:var(--gray)}
+.icon.on{background:#fff;box-shadow:0 1px 4px #0002}
+#voice:not(.on){color:var(--gray)}
+#pageno{font-size:13px;color:var(--gray);min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+#live{display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border-radius:21px;background:var(--fill);font-weight:600}
+#live i{width:10px;height:10px;border-radius:50%;background:var(--gray)}
+#live.on{background:var(--red);color:#fff}
+#live.on i{background:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
 main{flex:1;display:flex;min-height:0}
-#stage{flex:1;overflow:auto;padding:10px;min-width:0;min-height:0}
-#paper{position:relative;margin:0 auto;background:#fff;box-shadow:0 2px 10px #0002;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{flex:1;overflow:auto;padding:14px;min-width:0;min-height:0}
+#paper{position:relative;margin:0 auto;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px #0001,0 8px 30px #0000001a;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #paper #fx{pointer-events:none}
-aside{width:320px;display:flex;flex-direction:column;background:#fff;border-left:1px solid #ddd;min-height:0}
-#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{padding:9px 12px;border-radius:12px;background:#f0f0f3;white-space:pre-wrap;line-height:1.4}
-.me{background:#dbe6ff;align-self:flex-end}
-#ask{display:flex;gap:6px;padding:8px;border-top:1px solid #ddd}
-#q{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid #ccc;border-radius:10px}
-@media (orientation:portrait){main{flex-direction:column}aside{width:auto;height:32%;border-left:0;border-top:1px solid #ddd}}
-dialog{margin:auto;border:0;border-radius:14px;padding:18px;width:min(420px,92vw)}
-dialog label{display:block;margin:10px 0 4px}
-dialog input,dialog select{width:100%;font:inherit;padding:8px;border:1px solid #ccc;border-radius:8px}
-dialog p{font-size:13px;color:#555;margin-top:8px}
+aside{width:310px;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--line);min-height:0}
+#status{font-size:13px;color:var(--gray);padding:10px 14px 0;min-height:28px}
+#log{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:9px 13px;border-radius:18px;background:#e9e9eb;white-space:pre-wrap;line-height:1.4;align-self:flex-start;max-width:92%}
+.me{background:var(--blue);color:#fff;align-self:flex-end}
+.chips{display:flex;gap:8px;padding:0 10px}
+.chips button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;height:40px;border-radius:12px;font-weight:600;background:#007aff1a;color:var(--blue)}
+.chips #tip{background:#ff95001f;color:#c93400}
+#ask{display:flex;gap:6px;padding:10px;align-items:center}
+#q{flex:1;min-width:0;font:inherit;padding:9px 14px;border:1px solid var(--line);border-radius:20px;outline-color:var(--blue)}
+#ask .icon{background:var(--blue);color:#fff;border-radius:50%;width:38px;height:38px}
+@media (orientation:portrait){main{flex-direction:column}aside{width:auto;height:32%;border-left:0;border-top:1px solid var(--line)}}
+dialog{margin:auto;border:0;border-radius:18px;padding:20px;width:min(420px,92vw);box-shadow:0 20px 60px #0004}
+dialog::backdrop{background:#0004}
+dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--gray)}
+dialog input,dialog select{width:100%;font:inherit;padding:10px;border:0;background:var(--fill);border-radius:10px}
+dialog p{font-size:13px;color:var(--gray);margin-top:12px}
+dialog button{font-size:16px;padding:10px 18px;border-radius:12px;background:var(--fill)}
+dialog button.main{background:var(--blue);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
 <header>
-  <button id="pen" class="on">Stift</button><button id="eraser">Radierer</button><button id="select">Auswahl</button><button id="undo">Zurück</button>
-  <button id="prev">‹</button><span id="pageno">1/1</span><button id="next">›</button><button id="add">+ Blatt</button>
-  <button id="img">Bild</button><input id="imgfile" type="file" accept="image/*" hidden>
-  <button id="paste">Einfügen</button><button id="del" disabled>Löschen</button>
-  <button id="load">PDF</button><input id="file" type="file" accept="application/pdf" hidden>
-  <button id="check" class="main">Prüf mich</button><button id="tip">Tipp</button>
-  <button id="watch">Mitschauen</button><button id="voice" class="on">Ton</button><button id="settings">⚙︎</button>
+  <div class="group"><button id="pen" class="icon blue on" aria-label="Stift" title="Stift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3"/></svg></button><button id="eraser" class="icon red" aria-label="Radierer" title="Radierer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20l-4-4a2 2 0 010-3l9-9a2 2 0 013 0l4 4a2 2 0 010 3l-9 9z"/><path d="M8 9l7 7M8 20h12"/></svg></button><button id="select" class="icon purple" aria-label="Auswahl" title="Auswahl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 7-6 2-2 6z"/></svg></button><button id="undo" class="icon gray" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 016 6"/></svg></button></div>
+  <div class="group"><button id="prev" class="icon " aria-label="Vorheriges Blatt" title="Vorheriges Blatt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pageno">1/1</span><button id="next" class="icon " aria-label="Nächstes Blatt" title="Nächstes Blatt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="add" class="icon blue" aria-label="Neues Blatt" title="Neues Blatt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></button></div>
+  <div class="group"><button id="img" class="icon green" aria-label="Bild einfügen" title="Bild einfügen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><input id="imgfile" type="file" accept="image/*" hidden><button id="paste" class="icon orange" aria-label="Aus Zwischenablage einfügen" title="Aus Zwischenablage einfügen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg></button><button id="load" class="icon teal" aria-label="PDF laden" title="PDF laden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button><input id="file" type="file" accept="application/pdf" hidden><button id="del" class="icon red" aria-label="Bild löschen" title="Bild löschen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
+  <div class="group"><button id="voice" class="icon blue on" aria-label="Ton" title="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button><button id="settings" class="icon gray" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
+  <button id="live" aria-pressed="false"><i></i>Live</button>
 </header>
 <main>
   <div id="stage"><div id="paper"><canvas id="ink"></canvas><canvas id="fx"></canvas></div></div>
   <aside>
+    <div id="status">Tippe auf Live, um mit mir zu reden.</div>
     <div id="log"></div>
-    <form id="ask"><input id="q" placeholder="Frag mich …" autocomplete="off"><button type="button" id="mic">🎤</button><button>Senden</button></form>
+    <div class="chips"><button id="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Prüf mich</button><button id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 11c.6.5 1 1.2 1 2h5c0-.8.4-1.5 1-2A6 6 0 0012 3z"/></svg>Tipp</button></div>
+    <form id="ask"><input id="q" placeholder="Nachricht" autocomplete="off"><button class="icon" aria-label="Senden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
   </aside>
 </main>
 <dialog id="sheet">
@@ -74,7 +93,7 @@ const ink=$('ink'),fx=$('fx'),paper=$('paper'),stage=$('stage');
 const ictx=ink.getContext('2d'),fctx=fx.getContext('2d');
 let W=1000,H=1414,sel=null,drag=null;
 const blank=(style='kariert',size='a4',bg=null)=>({style,size,bg,images:[],strokes:[]});
-let pages=null,cur=0,tool='pen',stroke=null,erasing=false,activeId=null,panY=null,busy=false,watch=false,timer=null,history=[],version=0;
+let pages=null,cur=0,tool='pen',stroke=null,erasing=false,activeId=null,panY=null,busy=false,live=false,rec=null,talking=0,history=[],version=0;
 const bgCache=new Map();
 const page=()=>pages[cur];
 
@@ -138,11 +157,11 @@ function selMove(p){
 }
 const pos=e=>{const r=ink.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height,e.pressure||.5]};
 function erase(p){const before=page().strokes.length;page().strokes=page().strokes.filter(s=>!s.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<18));if(page().strokes.length!==before)draw()}
-function changed(){version++;draw();clearMarks();save();clearTimeout(timer);if(watch)timer=setTimeout(()=>ask('Schau kurz über meine Rechnung. Melde dich nur, wenn etwas falsch ist.',true),8000)}
+function changed(){version++;draw();clearMarks();save()}
 ink.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&tool!=='select'&&!$('finger').checked){if(activeId===null)panY={id:e.pointerId,y:e.clientY};return}
   if(activeId!==null)return;
-  panY=null;activeId=e.pointerId;try{ink.setPointerCapture(e.pointerId)}catch{}clearTimeout(timer);
+  panY=null;activeId=e.pointerId;try{ink.setPointerCapture(e.pointerId)}catch{}
   if(tool==='select'){selDown(pos(e));return}
   clearMarks();
   if(tool==='eraser'){erasing=true;erase(pos(e))}else{stroke=[pos(e)];page().strokes.push(stroke);drawStroke(ictx,stroke)}
@@ -198,21 +217,22 @@ function ring(e,color){fctx.beginPath();fctx.ellipse(e.cx,e.cy,e.rx,e.ry,0,0,7);
 const system=(w,h)=>`Du bist ein Mathe- und Technik-Tutor. Du siehst die Seite eines Studenten als Bild (${w}x${h} Pixel): Aufgabe und seine handschriftliche Rechnung.
 Regeln: Erst Hinweis geben, er soll selbst weiterrechnen. Die Musterlösung nur, wenn er ausdrücklich danach fragt. Rechne selbst nach, bevor du etwas als falsch bezeichnest. Wenn du etwas nicht sicher lesen kannst, frag nach. Keine Normwerte erfinden. Kurz auf Deutsch.
 Antworte ausschließlich mit JSON:
-{"antwort":"kurze Erklärung, Formeln in LaTeX zwischen $...$","alles_richtig":true|false,"zeigen":[{"box":[x1,y1,x2,y2],"sagen":"ein gesprochener Satz ohne LaTeX","fehler":true|false}]}
-box in Bildpixeln, eng um die gemeinte Stelle. Höchstens 3 Einträge, leer wenn es nichts zu zeigen gibt. Im JSON jeden Backslash doppelt schreiben.`;
+{"antwort":"kurze Erklärung, Formeln in LaTeX zwischen $...$","gesprochen":"dieselbe Antwort in ein bis drei Sätzen zum Vorlesen, ohne LaTeX","alles_richtig":true|false,"zeigen":[{"box":[x1,y1,x2,y2],"sagen":"ein gesprochener Satz ohne LaTeX","fehler":true|false}]}
+Der Student redet oft per Sprache mit dir; Spracherkennung kann Wörter verfälschen. box in Bildpixeln, eng um die gemeinte Stelle. Höchstens 3 Einträge, leer wenn es nichts zu zeigen gibt. Im JSON jeden Backslash doppelt schreiben.`;
 function add(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;$('log').append(d);
   window.renderMathInElement?.(d,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});$('log').scrollTop=1e9;return d}
 function parse(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');try{return JSON.parse(t.slice(a,b+1))}catch{return{antwort:t,zeigen:[]}}}
-async function ask(question,auto){
+async function ask(question){
   if(busy)return;
   const key=store.get('key');
-  if(!key){if(!auto)$('dlg').showModal();return}
-  if(auto&&!page().strokes.length)return;
+  if(!key){$('dlg').showModal();return}
   busy=true;['check','tip'].forEach(i=>$(i).disabled=true);clearMarks();
-  if(!auto)add(question,true);
-  const wait=auto?null:add('Ich schaue mir das an …');
+  rec?.abort();
+  add(question,true);
+  const wait=add('Ich schaue mir das an …');
+  $('status').textContent='Ich schaue drauf …';
   const k=Math.min(1,1400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const cx=c.getContext('2d');cx.scale(k,k);render(cx);
-  const seen=version,seenPage=cur;
+  const seenPage=cur;
   try{
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:$('model').value,max_tokens:8000,system:system(c.width,c.height),messages:[...history,{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}},{type:'text',text:question}]}]})});
@@ -222,14 +242,13 @@ async function ask(question,auto){
     if(!text)throw new Error('Leere Antwort');
     const out=parse(text);
     wait?.remove();
-    if(seen!==version||seenPage!==cur){if(!auto)add('Du hast inzwischen weitergeschrieben. Frag noch einmal.');return}
-    if(auto&&out.alles_richtig===true)return;
+    if(seenPage!==cur){add('Du hast inzwischen das Blatt gewechselt. Frag noch einmal.');return}
     history.push({role:'user',content:question},{role:'assistant',content:text});history=history.slice(-8);
     add(out.antwort||'');
     const marks=(Array.isArray(out.zeigen)?out.zeigen:[]).map(m=>({...m,box:Array.isArray(m.box)?m.box.map(v=>v/k):m.box}));sel=null;$('del').disabled=true;
-    if(marks.length)present(marks);else say((out.antwort||'').replace(/\$[^$]*\$/g,''));
+    talking++;(marks.length?present(marks):say(out.gesprochen||(out.antwort||'').replace(/\$[^$]*\$/g,''))).finally(()=>{talking--;listen()});
   }catch(err){wait?.remove();add('Fehler: '+err.message)}
-  finally{busy=false;['check','tip'].forEach(i=>$(i).disabled=false)}
+  finally{busy=false;['check','tip'].forEach(i=>$(i).disabled=false);listen()}
 }
 
 /* Bedienung */
@@ -237,12 +256,33 @@ const unlock=()=>window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''))
 $('check').onclick=()=>{unlock();ask('Prüf meine Rechnung und zeig mir, wo der erste Fehler ist.')};
 $('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Hinweis für den nächsten Schritt.')};
 $('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';ask(q)}};
+
+/* Live: zuhören und antworten */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR)$('mic').hidden=true;
-$('mic').onclick=()=>{unlock();clearMarks();const r=new SR();r.lang='de-DE';$('mic').classList.add('on');r.onresult=e=>{$('q').value=e.results[0][0].transcript;$('ask').requestSubmit()};r.onend=r.onerror=()=>$('mic').classList.remove('on');r.start()};
+function status(){$('status').textContent=!live?'Tippe auf Live, um mit mir zu reden.':busy?'Ich schaue drauf …':talking?'Ich spreche …':'Ich höre zu.'}
+function listen(){
+  status();
+  if(!live||rec||busy||talking)return;
+  const r=new SR();let text='',pause;r.lang='de-DE';r.interimResults=true;r.continuous=true;
+  r.onresult=e=>{text=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('status').textContent=text;clearTimeout(pause);pause=setTimeout(()=>r.stop(),1500)};
+  r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){setLive(false);add('Das Mikrofon geht hier nicht. Öffne die Seite in Safari und erlaube das Mikrofon.')}if(e.error==='aborted')text=''};
+  r.onend=()=>{clearTimeout(pause);rec=null;if(live&&text&&!busy&&!talking)ask(text);else setTimeout(listen,400)};
+  rec=r;try{r.start()}catch{rec=null;setLive(false)}
+}
+function setLive(on){
+  live=on;$('live').classList.toggle('on',on);$('live').setAttribute('aria-pressed',on);
+  if(on){$('voice').classList.add('on');listen()}else{rec?.abort();clearMarks();status()}
+}
+$('live').onclick=()=>{
+  if(live)return setLive(false);
+  if(!SR)return add('Dieser Browser kann keine Spracherkennung.');
+  if(!store.get('key'))return $('dlg').showModal();
+  unlock();setLive(true);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&live)setLive(false)});
 for(const id of ['pen','eraser','select'])$(id).onclick=()=>setTool(id);
 $('undo').onclick=()=>{page().strokes.pop();draw();changed()};
-function go(i){cur=Math.max(0,Math.min(pages.length-1,i));sel=null;history=[];clearTimeout(timer);clearMarks();draw();save();stage.scrollTop=0}
+function go(i){cur=Math.max(0,Math.min(pages.length-1,i));sel=null;history=[];clearMarks();draw();save();stage.scrollTop=0}
 $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 $('add').onclick=()=>$('sheet').showModal();
 $('cancel').onclick=()=>$('sheet').close();
@@ -264,7 +304,6 @@ $('file').onchange=async()=>{
     pages.splice(cur+1,0,...srcs.map(bg=>blank('leer','a4',bg)));go(cur+1);
   }catch(err){add('Datei konnte nicht geladen werden: '+err.message)}
 };
-$('watch').onclick=()=>{watch=!watch;$('watch').classList.toggle('on',watch);clearTimeout(timer);if(watch)add('Mitschauen an: Nach 8 s Pause prüfe ich. Das kostet pro Prüfung Guthaben.')};
 $('voice').onclick=()=>{$('voice').classList.toggle('on');window.speechSynthesis?.cancel()};
 $('settings').onclick=()=>$('dlg').showModal();
 $('close').onclick=()=>$('dlg').close();
