@@ -127,7 +127,9 @@ addEventListener('pagehide',()=>flush());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(live)setLive(false)}});
 
 function bounds(p,w){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=3){if(p[i]<a)a=p[i];if(p[i]>c)c=p[i];if(p[i+1]<b)b=p[i+1];if(p[i+1]>d)d=p[i+1]}const m=w+2;return[a-m,b-m,c+m,d+m]}
-const makeStroke=(t,c,w,p)=>{p=Float32Array.from(p);return{t,c,w,p,b:bounds(p,t==='marker'?w/2:w)}};
+/* k = Stiftart, d = Linienart, s = Druckempfindlichkeit. Fehlen sie, ist es der normale Füller wie bisher. */
+const makeStroke=(t,c,w,p,o={})=>{p=Float32Array.from(p);const x={t,c,w,p,b:bounds(p,t==='marker'?w/2:o.k==='brush'?w*1.9:w)};
+  if(o.k&&o.k!=='fountain')x.k=o.k;if(o.d)x.d=o.d;if(o.s!=null&&o.s!==1)x.s=o.s;return x};
 /* Notizbücher aus der alten Version übernehmen */
 async function convert(id,old){
   const puts=[],ids=[];
@@ -177,8 +179,12 @@ function repaintWith(id){els.forEach(p=>{if(p.ctx&&imgsOf(p.pg).includes(id))pai
 
 /* ---------- Zeichnen ---------- */
 const isDark=()=>store.get('paper')==='dunkel';
-const colorOf=(s,dark)=>((s.t==='marker'?MARKS:INKS)[s.c]||INKS.ink)[dark?1:0];
-const widthAt=(s,p)=>s.t==='marker'?s.w:Math.round(s.w*(.55+.9*p)*4)/4;
+const colorOf=(s,dark)=>s.c[0]==='#'?s.c:((s.t==='marker'?MARKS:INKS)[s.c]||INKS.ink)[dark?1:0];
+const widthAt=(s,p)=>{
+  if(s.t==='marker'||s.d||s.k==='ball')return s.w;const g=s.s??1;
+  return Math.round(s.w*(s.k==='brush'?1.4*Math.max(.15,1+g*(2*p-1)*.95):1+g*(.9*p-.45))*4)/4;
+};
+const DASHES=[null,[3.5,2.8],[0,2.6],[5,2.6,0,2.6]];
 /* Zeichnet die Abschnitte a bis b-1 eines Strichs. Gleich breite Stücke gehen in einem Zug. */
 function ink(c,s,dark,a=1,b=s.p.length/3,last=true){
   const P=s.p,n=P.length/3;
@@ -186,6 +192,11 @@ function ink(c,s,dark,a=1,b=s.p.length/3,last=true){
   c.globalCompositeOperation=s.t==='marker'?(dark?'lighten':'darken'):'source-over';
   if(n===1){c.beginPath();c.arc(P[0],P[1],widthAt(s,P[2])/2,0,7);c.fill();return}
   let x=P[0],y=P[1];if(a>1){const i=3*a;x=(P[i-6]+P[i-3])/2;y=(P[i-5]+P[i-2])/2}
+  if(s.d){
+    c.setLineDash(DASHES[s.d].map(v=>Math.max(.1,v*s.w)));let len=0;
+    for(let i=1;i<a;i++)len+=Math.hypot(P[3*i]-P[3*i-3],P[3*i+1]-P[3*i-2]);
+    if(a>1)len-=Math.hypot(P[3*a-3]-x,P[3*a-2]-y);c.lineDashOffset=len;
+  }
   let w=widthAt(s,P[3*a-1]);c.lineWidth=w;c.beginPath();c.moveTo(x,y);
   for(let i=a;i<b;i++){
     const j=3*i,q=widthAt(s,P[j+2]);
@@ -193,7 +204,7 @@ function ink(c,s,dark,a=1,b=s.p.length/3,last=true){
     x=(P[j-3]+P[j])/2;y=(P[j-2]+P[j+1])/2;c.quadraticCurveTo(P[j-3],P[j-2],x,y);
   }
   if(last)c.lineTo(P[3*n-3],P[3*n-2]);
-  c.stroke();
+  c.stroke();if(s.d){c.setLineDash([]);c.lineDashOffset=0}
 }
 const cross=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 function render(c,pg,k,{dark=false,clip=null,skip=null,strokes=true}={}){
@@ -292,20 +303,20 @@ fast($('undo'),()=>travel(undos,redos));fast($('redo'),()=>travel(redos,undos));
 
 /* ---------- Werkzeuge ---------- */
 let tool='pen',prevTool='pen';
-let kit={pen:{c:'ink',w:2.6},marker:{c:'yellow',w:22}};
+let kit={pen:{c:'ink',w:2.6},marker:{c:'yellow',w:22},eraser:{r:11}};
 try{kit={...kit,...JSON.parse(store.get('kit'))}}catch{}
 const TOOLS=['pen','marker','eraser','lasso','laser'];
 function setTool(t){
   if(t!==tool&&activeId!==null)finish();
   if(t!==tool&&tool!=='eraser')prevTool=tool;
-  tool=t;for(const k of TOOLS){$(k).classList.toggle('on',k===t);$(k).setAttribute('aria-pressed',k===t)}
+  if(t!==tool)closeOpt();tool=t;for(const k of TOOLS){$(k).classList.toggle('on',k===t);$(k).setAttribute('aria-pressed',k===t)}
   if(t!=='lasso')clearSel();if(t!=='laser')laserOff();drawOpts();
 }
 /* Farben und Stärken: Knöpfe bleiben stehen, es wechselt nur die Markierung */
 let optKey='',optBtns=[];
 function drawOpts(){
   const dark=isDark(),k=tool==='marker'?'marker':'pen',set=kit[k],key=k+dark;
-  $('pen').style.setProperty('--c',INKS[kit.pen.c][kit.pen.c==='ink'?1:0]);$('marker').style.setProperty('--c',MARKS[kit.marker.c][0]);
+  $('pen').style.setProperty('--c',colorOf({t:'pen',c:kit.pen.c},kit.pen.c==='ink'));$('marker').style.setProperty('--c',colorOf({t:'marker',c:kit.marker.c}));
   if(key!==optKey){
     optKey=key;optBtns=[];const pal=k==='marker'?MARKS:INKS,add=(cls,label,o,style)=>{const b=el('button',cls),i=el('i');style(i.style);b.append(i);b.setAttribute('aria-label',label);fast(b,()=>{Object.assign(kit[k],o);store.set('kit',JSON.stringify(kit));setTool(k)});optBtns.push({b,o});return b};
     const names={ink:'Dunkelblau',blue:'Blau',red:'Rot',green:'Grün',gray:'Grau',yellow:'Gelb',lime:'Hellgrün',sky:'Hellblau',pink:'Rosa',peach:'Orange'};
@@ -314,24 +325,61 @@ function drawOpts(){
   }
   for(const {b,o} of optBtns){const on=tool===k&&(o.c?set.c===o.c:set.w===o.w);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 }
-for(const t of ['pen','marker','lasso','laser'])fast($(t),()=>setTool(t));
+/* Wie in GoodNotes: Das schon gewählte Werkzeug nochmal antippen öffnet seine Einstellungen */
+for(const t of ['lasso','laser'])fast($(t),()=>setTool(t));
+for(const t of ['pen','marker'])fast($(t),()=>tool===t?openOpt(t):setTool(t));
+const saveKit=()=>{store.set('kit',JSON.stringify(kit));drawOpts()};
+function closeOpt(){$('topt').hidden=true;$('topt').dataset.for=''}
+function openOpt(t){
+  const box=$('topt');if(!box.hidden&&box.dataset.for===t)return closeOpt();
+  const set=kit[t],rows=[],label=x=>el('div','lab',x);
+  const seg=(name,key,def,list)=>{const row=el('div','seg');for(const [v,text] of list){const b=el('button','',text);if((set[key]??def)===v)b.classList.add('on');
+    b.onclick=()=>{set[key]=v;saveKit();[...row.children].forEach(x=>x.classList.toggle('on',x===b));if(key==='k'||key==='d'){box.hidden=true;openOpt(t)}};row.append(b)}rows.push(label(name),row)};
+  const slide=(name,key,def,min,max,step,show)=>{const r=el('input'),l=label('');r.type='range';r.min=min;r.max=max;r.step=step;r.value=set[key]??def;r.setAttribute('aria-label',name);
+    const text=()=>l.textContent=name+': '+show(+r.value);text();r.oninput=()=>{set[key]=+r.value;text();saveKit()};rows.push(l,r)};
+  const own=()=>{const l=el('label','row'),i=el('input');i.type='color';i.value=set.c[0]==='#'?set.c:colorOf({t,c:set.c});i.oninput=()=>{set.c=i.value;saveKit()};l.append(el('span','','Eigene Farbe'),i);rows.push(l)};
+  const toggle=id=>rows.push($(id).closest('label'));
+  const mm=v=>(v*.21).toFixed(1).replace('.',',')+' mm',pct=v=>Math.round(v*100)+' %';
+  keepToggles();
+  if(t==='pen'){
+    seg('Stiftart','k','fountain',[['fountain','Füller'],['ball','Kuli'],['brush','Pinsel']]);
+    seg('Linie','d',0,[[0,'───'],[1,'– – –'],[2,'· · · ·'],[3,'– · –']]);
+    slide('Stärke','w',2.6,.8,10,.1,mm);
+    if(set.k!=='ball'&&!set.d)slide('Druckempfindlichkeit','s',1,0,1,.05,pct);
+    slide('Strich glätten','g',0,0,1,.05,pct);own();toggle('scribble');
+  }else if(t==='marker'){slide('Breite','w',22,8,56,1,mm);seg('Strich','line',false,[[false,'Freihand'],[true,'Immer gerade']]);own()}
+  else{
+    seg('Größe','r',11,[[5,'Klein'],[11,'Mittel'],[26,'Groß']]);
+    seg('Radiert','part',false,[[false,'Ganze Striche'],[true,'Nur Berührtes']]);
+    seg('Was','only',false,[[false,'Alles'],[true,'Nur Textmarker']]);toggle('autoback');
+    const wipeBtn=el('button','danger','Alle Striche auf diesem Blatt löschen');
+    wipeBtn.onclick=()=>{const pg=pages[cur];closeOpt();if(!pg.strokes.length)return;clearMarks();clearSel();remember(pg);pg.strokes=[];touch(pg);redraw(pg);toast('Blatt geleert','Rückgängig',()=>travel(undos,redos))};rows.push(wipeBtn);
+  }
+  box.replaceChildren(...rows);box.dataset.for=t;box.hidden=false;
+  const r=$(t).getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight,side=$('desk').dataset.tray;
+  box.style.left=clamp(side==='links'?r.right+10:side==='rechts'?r.left-w-10:r.left+r.width/2-w/2,8,innerWidth-w-8)+'px';
+  box.style.top=clamp(side==='oben'?r.bottom+10:r.top,8,Math.max(8,innerHeight-h-8))+'px';
+}
+/* Die Schalter wandern ins Fenster und vorher zurück ins Lager, damit sie nicht verloren gehen */
+function keepToggles(){for(const id of ['scribble','autoback'])$('toggles').append($(id).closest('label'))}
+document.addEventListener('pointerdown',e=>{if(!$('topt').hidden&&!e.target.closest('#topt,#tray,#toast'))closeOpt()},true);
 /* Radierer: antippen schaltet um, gedrückt halten radiert nur solange */
 {let at=0,was='pen';quiet($('eraser'));
  $('eraser').addEventListener('pointerdown',e=>{at=performance.now();was=tool;try{$('eraser').setPointerCapture(e.pointerId)}catch{}setTool('eraser')});
- const up=()=>{if(!at)return;const held=performance.now()-at>380;at=0;if(activeId!==null)finish();if(was==='eraser')setTool(prevTool);else if(held)setTool(was)};
+ const up=()=>{if(!at)return;const held=performance.now()-at>380;at=0;if(activeId!==null)finish();if(was==='eraser'){if(!held)openOpt('eraser')}else if(held)setTool(was)};
  $('eraser').addEventListener('pointerup',up);$('eraser').addEventListener('pointercancel',up);
- $('eraser').onclick=e=>{if(e.detail===0)setTool(tool==='eraser'?prevTool:'eraser')}}
+ $('eraser').onclick=e=>{if(e.detail===0){if(tool==='eraser')openOpt('eraser');else setTool('eraser')}}}
 
 /* ---------- Eingabe ---------- */
 let rect=null,stroke=null,shaped=false,anchor=null,holdTimer=0,eraseFrom=null,eraseClip=null,erased=false,erasePending=false,tail=null,penAt=0,ptype='';
 const pos=e=>[(e.clientX-rect.left)*W/rect.width,(e.clientY-rect.top)*H/rect.height,e.pressure||.5];
 const fingerDraws=()=>store.get('finger')==='1';
-function addPoint(q){const P=stroke.p,n=P.length;if(n){if(Math.hypot(q[0]-P[n-3],q[1]-P[n-2])<.6)return false;q[2]=P[n-1]*.6+q[2]*.4}P.push(q[0],q[1],q[2]);return true}
+function addPoint(q){const P=stroke.p,n=P.length;if(n){if(stroke.g){const f=1-.8*stroke.g;q[0]=P[n-3]+(q[0]-P[n-3])*f;q[1]=P[n-2]+(q[1]-P[n-2])*f}if(Math.hypot(q[0]-P[n-3],q[1]-P[n-2])<.6)return false;q[2]=P[n-1]*.6+q[2]*.4}P.push(q[0],q[1],q[2]);return true}
 function wipe(r){if(r)octx.clearRect(r[0],r[1],r[2]-r[0],r[3]-r[1])}
 const wipeAll=()=>octx.clearRect(0,0,W,H);
 /* Die Strichspitze eilt auf einer eigenen Ebene voraus, damit die Linie an der Stiftspitze klebt */
 function drawTail(e){
-  wipe(tail);tail=null;if(stroke.t==='marker'||stroke.p.length<6)return;
+  wipe(tail);tail=null;if(stroke.t==='marker'||stroke.d||stroke.g||stroke.p.length<6)return;
   const P=stroke.p,n=P.length,pts=[(P[n-6]+P[n-3])/2,(P[n-5]+P[n-2])/2,P[n-3],P[n-2]];
   const ahead=e.getPredictedEvents?.()||[];for(const q of ahead.slice(0,2)){const a=pos(q);pts.push(a[0],a[1])}
   const w=widthAt(stroke,P[n-1]);octx.strokeStyle=colorOf(stroke,isDark());octx.lineWidth=w;octx.lineCap=octx.lineJoin='round';octx.beginPath();octx.moveTo(pts[0],pts[1]);
@@ -358,6 +406,7 @@ function move(e){
   if(e.pointerId!==activeId)return;
   let list=e.getCoalescedEvents?.();if(!list||!list.length)list=[e];
   if(stroke){
+    if(stroke.line)return straight(pos(list[list.length-1]));
     if(shaped)return;const a=stroke.p.length/3;let moved=false;
     for(const x of list)moved=addPoint(pos(x))||moved;
     if(!moved)return;const b=stroke.p.length/3;
@@ -366,6 +415,12 @@ function move(e){
   else if(tool==='laser'){if(ray)for(const x of list)laserTo(pos(x),x.timeStamp||e.timeStamp)}
   else lassoMove(pos(e));
 }
+/* Textmarker „immer gerade“: nur Anfang und Ende, fast Waagrechtes wird waagrecht */
+function straight(q){
+  const [x0,y0]=stroke.p,dx=q[0]-x0,dy=q[1]-y0;if(Math.abs(dy)<Math.abs(dx)*.09)q[1]=y0;else if(Math.abs(dx)<Math.abs(dy)*.09)q[0]=x0;
+  const old=bounds(stroke.p,stroke.w);stroke.p=[x0,y0,.5,q[0],q[1],.5];shaped=true;const now=bounds(stroke.p,stroke.w);
+  redraw(paper.pg,[Math.min(old[0],now[0]),Math.min(old[1],now[1]),Math.max(old[2],now[2]),Math.max(old[3],now[3])]);ctx.setTransform(paper.k,0,0,paper.k,0,0);ink(ctx,stroke,isDark());ctx.globalCompositeOperation='source-over';
+}
 function finish(e){
   if(e&&e.pointerId!==activeId)return;
   activeId=null;if(ptype==='pen')penAt=performance.now();clearTimeout(holdTimer);
@@ -373,7 +428,12 @@ function finish(e){
     wipe(tail);tail=null;const pg=paper.pg;
     if(!shaped){const n=stroke.p.length/3;if(n===1)ink(ctx,stroke,isDark());else ink(ctx,stroke,isDark(),n,n,true)}
     ctx.globalCompositeOperation='source-over';
-    remember(pg);pg.strokes=[...pg.strokes,makeStroke(stroke.t,stroke.c,stroke.w,stroke.p)];stroke=null;touch(pg);
+    const gone=stroke.t==='pen'&&!shaped&&store.get('scribble')!=='aus'?scribbled(stroke.p,pg.strokes):null;
+    const made=makeStroke(stroke.t,stroke.c,stroke.w,stroke.p,stroke),mixed=stroke.d;remember(pg);pg.strokes=[...pg.strokes,made];stroke=null;if(mixed)redraw(pg,made.b);
+    /* Zwei Schritte im Verlauf: Einmal Rückgängig holt das Gelöschte zurück und lässt das Zickzack stehen (z. B. als Schraffur) */
+    if(gone){remember(pg);const g=new Set([...gone,made]);pg.strokes=pg.strokes.filter(s=>!g.has(s));
+      redraw(pg,[...g].map(s=>s.b).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]))}
+    touch(pg);
   }else if(tool==='eraser'){wipeAll();if(erased){touch(paper.pg);if(store.get('autoback')==='1')setTool(prevTool)}}
   else if(tool==='lasso')lassoUp();else if(ray)laserUp();
   if(queue.size&&!pumping){pumping=true;requestAnimationFrame(pump)}
@@ -385,12 +445,56 @@ function cancelStroke(){
 stack.addEventListener('pointerdown',down);stack.addEventListener('pointermove',move);
 stack.addEventListener('pointerup',finish);stack.addEventListener('pointercancel',finish);
 
+/* Wegkritzeln wie in GoodNotes: Ein Zickzack mit dem Stift über Geschriebenem löscht die getroffenen Striche.
+   Erkannt wird es nur, wenn mehrfach hin und her gefahren UND vorhandene Schrift dabei gekreuzt wird. */
+function zigzag(P){
+  if(P.length<30)return false;let len=0;for(let i=3;i<P.length;i+=3)len+=Math.hypot(P[i]-P[i-3],P[i+1]-P[i-2]);
+  const [l,t,r,b]=bounds(P,-2);if(len<70||len<2.1*Math.hypot(r-l,b-t))return false;
+  for(let a=0;a<12;a++){
+    const c=Math.cos(a*Math.PI/12),s=Math.sin(a*Math.PI/12),v=[];for(let i=0;i<P.length;i+=3)v.push(P[i]*c+P[i+1]*s);
+    const H=Math.max(9,.45*(Math.max(...v)-Math.min(...v)));let dir=0,ext=v[0],turns=0;
+    for(const x of v){
+      if(!dir){if(Math.abs(x-v[0])>H){dir=Math.sign(x-v[0]);ext=x}}
+      else if((x-ext)*dir>0)ext=x;else if((ext-x)*dir>H){dir=-dir;ext=x;turns++}
+    }
+    if(turns>=4)return true;
+  }
+  return false;
+}
+/* Konvexe Hülle des Gekritzels: Was darin liegt (Punkte, kurze Striche), geht mit */
+function hull(P){
+  const p=[];for(let i=0;i<P.length;i+=3)p.push([P[i],P[i+1]]);p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const half=list=>{const h=[];for(const q of list){while(h.length>1&&turn(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h};
+  return half(p).concat(half([...p].reverse()));
+}
+const inside=(h,x,y)=>{let c=false;for(let i=0,j=h.length-1;i<h.length;j=i++){const a=h[i],b=h[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+function crosses(ax,ay,bx,by,cx,cy,dx,dy){
+  const d=(bx-ax)*(dy-cy)-(by-ay)*(dx-cx);if(!d)return false;
+  const t=((cx-ax)*(dy-cy)-(cy-ay)*(dx-cx))/d,u=((cx-ax)*(by-ay)-(cy-ay)*(bx-ax))/d;return t>=0&&t<1&&u>=0&&u<1;
+}
+function scribbled(P,strokes){
+  if(!zigzag(P))return null;
+  const box=bounds(P,0),h=hull(P),gone=[];let total=0;
+  for(const s of strokes){
+    if(!cross(s.b,box))continue;const Q=s.p;let n=0,all=0,within=0;
+    for(let j=0;j<Q.length;j+=3){
+      const k=j?j-3:j,steps=j?Math.max(1,Math.ceil(Math.hypot(Q[j]-Q[k],Q[j+1]-Q[k+1])/6)):1;
+      for(let m=1;m<=steps;m++){all++;if(inside(h,Q[k]+(Q[j]-Q[k])*m/steps,Q[k+1]+(Q[j+1]-Q[k+1])*m/steps))within++}
+      if(j)for(let i=3;i<P.length;i+=3)if(crosses(P[i-3],P[i-2],P[i],P[i+1],Q[k],Q[k+1],Q[j],Q[j+1]))n++;
+    }
+    /* Eine lange Linie, die nur am Rand gestreift wird, bleibt stehen */
+    if(within/all>.6||(n&&(n>1||within/all>.25))){gone.push(s);total+=Math.max(n,1)}
+  }
+  return total>=3?gone:null;
+}
+
 /* Stift kurz stillhalten: Linie, Kreis oder Rechteck */
 function hold(q){
   if(store.get('shapes')==='aus')return;
   if(anchor&&stroke.p.length>3&&Math.hypot(q[0]-anchor[0],q[1]-anchor[1])<5)return;
   anchor=q;clearTimeout(holdTimer);holdTimer=setTimeout(()=>{
-    if(!stroke||shaped)return;const s=shapeOf(stroke.p);if(!s)return;
+    if(!stroke||shaped||stroke.line)return;const s=shapeOf(stroke.p);if(!s)return;
     const b=bounds(stroke.p,stroke.w*2);wipe(tail);tail=null;stroke.p=s;shaped=true;
     redraw(paper.pg,b);ctx.setTransform(paper.k,0,0,paper.k,0,0);ink(ctx,stroke,isDark());
   },520);
@@ -414,15 +518,26 @@ function shapeOf(P){
 
 /* Radierer: löscht ganze Striche */
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+/* „Nur Berührtes“: den Strich fein unterteilen und die getroffenen Punkte herausnehmen */
+function cut(s,a,b,r){
+  const P=s.p,out=[];let part=[];
+  const end=()=>{if(part.length>=6)out.push(makeStroke(s.t,s.c,s.w,part,s));part=[]};
+  for(let j=0;j<P.length;j+=3){
+    const k=j?j-3:j,steps=j?Math.max(1,Math.ceil(Math.hypot(P[j]-P[k],P[j+1]-P[k+1])/3)):1;
+    for(let m=1;m<=steps;m++){const f=m/steps,x=P[k]+(P[j]-P[k])*f,y=P[k+1]+(P[j+1]-P[k+1])*f;
+      if(segDist(x,y,a[0],a[1],b[0],b[1])<r)end();else part.push(x,y,P[k+2]+(P[j+2]-P[k+2])*f)}
+  }
+  end();return out;
+}
 function eraseAt(a,b){
-  const R=11,box=[Math.min(a[0],b[0])-R,Math.min(a[1],b[1])-R,Math.max(a[0],b[0])+R,Math.max(a[1],b[1])+R],pg=paper.pg;
-  const hit=s=>{if(!cross(s.b,box))return false;const P=s.p,r=R+s.w/2;
+  const R=kit.eraser.r||11,box=[Math.min(a[0],b[0])-R,Math.min(a[1],b[1])-R,Math.max(a[0],b[0])+R,Math.max(a[1],b[1])+R],pg=paper.pg;
+  const hit=s=>{if(!cross(s.b,box)||(kit.eraser.only&&s.t!=='marker'))return false;const P=s.p,r=R+s.w/2;
     const steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/R));
     for(let k=0;k<=steps;k++){const x=a[0]+(b[0]-a[0])*k/steps,y=a[1]+(b[1]-a[1])*k/steps;if(P.length===3){if(Math.hypot(P[0]-x,P[1]-y)<r)return true}else for(let i=3;i<P.length;i+=3)if(segDist(x,y,P[i-3],P[i-2],P[i],P[i+1])<r)return true}
     return false};
   const gone=pg.strokes.filter(hit);
   if(gone.length){
-    if(!erased){remember(pg);erased=true}const g=new Set(gone);pg.strokes=pg.strokes.filter(s=>!g.has(s));
+    if(!erased){remember(pg);erased=true}const g=new Set(gone);pg.strokes=kit.eraser.part?pg.strokes.flatMap(s=>g.has(s)?cut(s,a,b,R+s.w/2):[s]):pg.strokes.filter(s=>!g.has(s));
     for(const s of gone)eraseClip=eraseClip?[Math.min(eraseClip[0],s.b[0]),Math.min(eraseClip[1],s.b[1]),Math.max(eraseClip[2],s.b[2]),Math.max(eraseClip[3],s.b[3])]:[...s.b];
   }
   if(!erasePending){erasePending=true;const p=paper;requestAnimationFrame(()=>{erasePending=false;if(eraseClip){redraw(p.pg,eraseClip);eraseClip=null}
@@ -497,7 +612,7 @@ function dropSel(){
   const d=drag,pg=paper.pg;drag=null;ov.style.transform='';wipeAll();if(!d.lifted)return;
   const b=sel.b,mx=x=>b[0]+d.dx+(x-b[0])*d.k,my=y=>b[1]+d.dy+(y-b[1])*d.k,map=new Map();
   for(const m of sel.images)map.set(m,{...m,x:mx(m.x),y:my(m.y),w:m.w*d.k,h:m.h*d.k});
-  for(const s of sel.strokes){const p=Array.from(s.p);for(let i=0;i<p.length;i+=3){p[i]=mx(p[i]);p[i+1]=my(p[i+1])}map.set(s,makeStroke(s.t,s.c,s.w*d.k,p))}
+  for(const s of sel.strokes){const p=Array.from(s.p);for(let i=0;i<p.length;i+=3){p[i]=mx(p[i]);p[i+1]=my(p[i+1])}map.set(s,makeStroke(s.t,s.c,s.w*d.k,p,s))}
   remember(pg);pg.strokes=pg.strokes.map(s=>map.get(s)||s);pg.images=pg.images.map(m=>map.get(m)||m);
   const s=sel.strokes.map(x=>map.get(x)),m=sel.images.map(x=>map.get(x));sel.box.remove();sel=null;redraw(pg);touch(pg);select(s,m);
 }
@@ -510,7 +625,7 @@ function lassoUp(){
 }
 function removeSel(){const pg=paper.pg,set=sel.set;remember(pg);pg.strokes=pg.strokes.filter(s=>!set.has(s));pg.images=pg.images.filter(m=>!set.has(m));clearSel();redraw(pg);touch(pg)}
 function duplicate(){
-  const pg=paper.pg,o=24,s=sel.strokes.map(x=>{const p=Array.from(x.p);for(let i=0;i<p.length;i+=3){p[i]+=o;p[i+1]+=o}return makeStroke(x.t,x.c,x.w,p)}),m=sel.images.map(x=>({...x,x:x.x+o,y:x.y+o}));
+  const pg=paper.pg,o=24,s=sel.strokes.map(x=>{const p=Array.from(x.p);for(let i=0;i<p.length;i+=3){p[i]+=o;p[i+1]+=o}return makeStroke(x.t,x.c,x.w,p,x)}),m=sel.images.map(x=>({...x,x:x.x+o,y:x.y+o}));
   remember(pg);pg.strokes=[...pg.strokes,...s];pg.images=[...pg.images,...m];redraw(pg);touch(pg);select(s,m);
 }
 
@@ -633,7 +748,7 @@ async function exportPdf(){
     $('toast').hidden=true;await hand(new File([doc.output('blob')],clean(name)+'.pdf',{type:'application/pdf'}),'PDF ist fertig','Wähle im nächsten Schritt „In Dateien sichern“ oder eine App.');
   }catch{toast('Das PDF konnte nicht erstellt werden.')}
 }
-const SETTINGS=['model','voice','voicename','shapes','autoback','tray','finger','paper','chat','kit'];
+const SETTINGS=['model','voice','voicename','shapes','scribble','autoback','tray','finger','paper','chat','kit'];
 async function backup(){
   try{
     await flush();await saveLib();for(const fo of lib.folders)for(const b of fo.books){const d=await bookDoc(b.id);if(inClaude&&d)for(const id of d.ids){const pg=await get('page:'+id);if(pg)await Promise.all(imgsOf(pg).map(x=>get('img:'+x)))}}const keys=await tx('readonly',s=>s.getAllKeys()),vals=await tx('readonly',s=>s.getAll()),rec={};
@@ -715,7 +830,7 @@ async function openBook(b){
   build();pageNo();setTool('pen');goTo(cur);status();if(d.fresh)pages.forEach(touch);else touch();
 }
 function leave(){setLive(false);stopAll();clearSel();laserOff();if(!book)return;const b=book;const pg=pages[0];try{b.thumb=miniature(pg,300).toDataURL('image/jpeg',.7)}catch{}const done=flush();book=null;paper=null;io.disconnect();queue.clear();els=[];pages=[];stack.replaceChildren();imgs.clear();return done}
-$('home').onclick=()=>{leave();showLib()};
+$('home').onclick=()=>{micCancel();leave();showLib()};
 
 /* ---------- Claude zeigt auf dem Blatt ---------- */
 let run=0;
@@ -843,20 +958,20 @@ function sayHere(text){return new Promise(res=>{
   if(!window.speechSynthesis)return res();
   const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';const v=voice();if(v)u.voice=v;u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,2500+text.length*110)})}
 async function say(text){
-  if(store.get('voice')==='aus'||!text)return;
+  if(store.get('voice')==='aus'||!text||mic)return;
   if(tts)try{return await tts.speak(text.slice(0,1900),{language:'de'})}catch(e){if(!['not_granted','unavailable','capability_disabled'].includes(e?.code))return}
   return sayHere(text);
 }
 const unlock=()=>window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
 $('check').onclick=()=>{unlock();ask('Prüf meine Rechnung und zeig mir den ersten Fehler.')};
 $('tip').onclick=()=>{unlock();ask('Ich hänge. Gib mir nur einen Tipp für den nächsten Schritt.')};
-$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';$('q').blur();ask(q)}};
+$('ask').onsubmit=e=>{e.preventDefault();if(mic)return micStop();const q=$('q').value.trim();if(q&&!busy){unlock();$('q').value='';$('q').blur();ask(q)}};
 $('q').onblur=()=>scrollTo(0,0);
 /* Live: zuhören und antworten */
 /* In der Claude-App gibt es für Seiten kein Mikrofon, auf claude.ai in Safari schon. Nach dem ersten Erlauben lädt die Seite neu. */
 function noMic(){if(inClaude){showChat(true);$('q').focus();toast('Kein Mikrofon. Hast du es gerade erlaubt? Dann tipp nochmal auf Live. In der Claude-App geht es nicht: Öffne den Tutor in Safari oder diktiere mit der Tastatur.')}else toast('Das Mikrofon geht hier nicht. Erlaube es, oder öffne die Seite in Safari.')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let live=false,rec=null;
-function status(){$('status').firstChild.textContent=busy?'Ich rechne nach …':talking?'Ich erkläre …':live?'Ich höre zu.':inClaude||store.get('key')?'Tippe auf Live, um mit mir zu reden.':'Für Antworten fehlt noch der API-Schlüssel.';$('stop').hidden=!busy&&!talking}
+function status(){$('status').firstChild.textContent=mic?'Ich nehme auf. Nochmal aufs Mikro zum Senden.':busy?'Ich rechne nach …':talking?'Ich erkläre …':live?'Ich höre zu.':inClaude||store.get('key')?'Tippe auf Live, um mit mir zu reden.':'Für Antworten fehlt noch der API-Schlüssel.';$('stop').hidden=!busy&&!talking}
 function listen(){
   if(!live||rec||busy||talking)return;status();const r=new SR();let text='',pause;r.lang='de-DE';r.interimResults=true;r.continuous=true;
   r.onresult=e=>{text=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('status').firstChild.textContent=text;clearTimeout(pause);pause=setTimeout(()=>r.stop(),1400)};
@@ -865,18 +980,52 @@ function listen(){
   rec=r;try{r.start()}catch{rec=null;setLive(false)}
 }
 function setLive(on){live=on;$('live').classList.toggle('on',on);$('live').setAttribute('aria-pressed',on);if(on)listen();else rec?.abort();status()}
-$('live').onclick=()=>{if(live){stopAll();return setLive(false)}if(!SR)return noMic();if(!inClaude&&!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}unlock();setLive(true)};
+$('live').onclick=()=>{micCancel();if(live){stopAll();return setLive(false)}if(!SR)return noMic();if(!inClaude&&!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}unlock();setLive(true)};
+
+/* Mikrofon-Knopf: antippen nimmt auf, nochmal antippen sendet. Wo Seiten nicht aufnehmen dürfen (Claude-App),
+   öffnet er die Tastatur zum Diktieren, und derselbe Knopf sendet den Text. */
+let mic=null,micOff=false;
+const joined=m=>[m.base,m.part].filter(Boolean).join(' ');
+function micUI(){for(const id of ['mic','mic2']){$(id).classList.toggle('rec',!!mic);$(id).setAttribute('aria-pressed',!!mic)}$('q').placeholder=mic?'Ich höre zu …':'Frag zu deinem Blatt';status()}
+function micKeys(){
+  if($('q').value.trim())return $('ask').requestSubmit();
+  showChat(true);$('q').focus();toast('Diktier mit dem Mikrofon der Tastatur. Dann nochmal auf diesen Knopf: senden.');
+}
+function micRun(m){
+  const r=m.r=new SR();m.idle=false;r.lang='de-DE';r.interimResults=true;r.continuous=true;
+  r.onresult=e=>{if(mic!==m)return;m.part=[...e.results].map(x=>x[0].transcript).join(' ').trim();$('q').value=joined(m);$('q').scrollLeft=1e6};
+  r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error))m.dead=true};
+  r.onend=()=>{if(mic!==m||m.r!==r)return;m.base=joined(m);m.part='';m.idle=true;
+    if(m.dead)return micFail(m);if(m.end)return micSend(m);setTimeout(()=>{if(mic===m&&!m.end)micRun(m)},250)};
+  try{r.start()}catch{micFail(m)}
+}
+function micFail(m){mic=null;micOff=true;$('q').value=joined(m);micUI();toast('Hier kann ich nicht aufnehmen. Tipp nochmal aufs Mikro: Dann diktierst du mit der Tastatur.')}
+function micSend(m){clearTimeout(m.timer);mic=null;micUI();try{m.r.abort()}catch{}const q=joined(m).trim();$('q').value='';if(q)ask(q);else toast('Ich habe nichts verstanden.')}
+function micStop(){const m=mic;if(m.end)return;m.end=true;unlock();if(m.idle)return micSend(m);m.timer=setTimeout(()=>{if(mic===m)micSend(m)},1500);try{m.r.stop()}catch{}}
+function micCancel(){const m=mic;if(!m)return;mic=null;clearTimeout(m.timer);try{m.r.abort()}catch{}$('q').value='';micUI()}
+function micTap(){
+  if(mic)return micStop();
+  if(!inClaude&&!store.get('key')){toast('Trag zuerst deinen API-Schlüssel ein.');return settings()}
+  if(busy)return toast('Moment, ich antworte noch.');
+  if(live)setLive(false);hush();
+  if(!SR||micOff){unlock();return micKeys()}
+  showChat(true);$('q').blur();mic={base:$('q').value.trim(),part:''};micUI();micRun(mic);
+}
+$('mic').onclick=$('mic2').onclick=micTap;
+/* Vorlesen stumm schalten */
+function sndUI(){const off=store.get('voice')==='aus';$('snd').classList.toggle('stumm',off);$('snd').setAttribute('aria-pressed',!off);$('voice').checked=!off}
+$('snd').onclick=()=>{const off=store.get('voice')!=='aus';store.set('voice',off?'aus':'');if(off)hush();else unlock();sndUI();toast(off?'Vorlesen ist aus.':'Vorlesen ist an.')};
 
 /* ---------- Einstellungen ---------- */
 function showChat(on){$('panel').hidden=!on;$('desk').classList.toggle('chat',on);$('chat').classList.toggle('on',on);$('chat').setAttribute('aria-pressed',on);store.set('chat',on?'':'zu')}
 $('chat').onclick=()=>showChat($('panel').hidden);
-const SW={voice:['aus',false],shapes:['aus',false],autoback:['1',true],finger:['1',true],darkpaper:['dunkel',true,'paper'],bakkey:['1',true]};
+const SW={voice:['aus',false],shapes:['aus',false],scribble:['aus',false],autoback:['1',true],finger:['1',true],darkpaper:['dunkel',true,'paper'],bakkey:['1',true]};
 function applySettings(){
   for(const id in SW){const [v,on,k]=SW[id];$(id).checked=(store.get(k||id)===v)===on}
   $('key').value=store.get('key');if(store.get('model'))$('model').value=store.get('model');
-  const at=store.get('tray')||'oben';$('traypos').value=at;$('desk').dataset.tray=at;document.body.classList.toggle('darkpaper',isDark());showChat(store.get('chat')!=='zu');drawOpts();status();
+  const at=store.get('tray')||'oben';$('traypos').value=at;$('desk').dataset.tray=at;document.body.classList.toggle('darkpaper',isDark());showChat(store.get('chat')!=='zu');drawOpts();sndUI();status();
 }
-for(const id in SW)$(id).onchange=()=>{const [v,on,k]=SW[id];store.set(k||id,$(id).checked===on?v:'');applySettings();if(id==='darkpaper')els.forEach(p=>{if(p.ctx)paint(p)})};
+for(const id in SW)$(id).onchange=()=>{const [v,on,k]=SW[id];store.set(k||id,$(id).checked===on?v:'');applySettings();if(id==='voice'&&!$('voice').checked)hush();if(id==='darkpaper')els.forEach(p=>{if(p.ctx)paint(p)})};
 $('key').oninput=()=>{store.set('key',$('key').value.trim());status()};$('traypos').onchange=()=>{store.set('tray',$('traypos').value);applySettings()};$('model').onchange=()=>store.set('model',$('model').value);
 $('voicesel').onchange=()=>{store.set('voicename',$('voicesel').value);speechSynthesis.cancel();say('So klinge ich.')};
 async function settings(){

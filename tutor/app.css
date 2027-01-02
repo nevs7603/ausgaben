@@ -53,6 +53,10 @@ h1,h2,h3,h4{font-family:var(--round);font-weight:650;line-height:1.2}
 .wide{width:auto;padding:0 10px;color:var(--mute);font-variant-numeric:tabular-nums}
 #chat.on{background:var(--raise);color:var(--blue)}
 #live{display:flex;align-items:center;gap:8px}
+#mic.rec,#mic2.rec{background:#d6323f;color:#fff;animation:pulse 1.4s ease-in-out infinite}
+.mic2{width:42px;height:42px;border-radius:14px;background:var(--raise);display:grid;place-items:center;flex:none}
+.mic2 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#snd .aus,#snd.stumm .an{display:none}#snd.stumm .aus{display:inline}#snd.stumm{color:var(--mute)}
 #live i{width:10px;height:10px;border-radius:50%;background:var(--mute)}
 #live.on{background:#d6323f;color:#fff}
 #live.on i{background:#fff;animation:pulse 1.4s ease-in-out infinite}
@@ -135,6 +139,18 @@ main{flex:1;min-height:0;display:grid;grid-template:"tray tray" auto "stage pane
   #panel{width:auto;height:30vh}
 }
 @media (max-width:760px){.back span{max-width:16vw}.bar .solid,.bar .soft{padding:0 11px}}
+
+/* Werkzeug-Einstellungen */
+#topt{position:fixed;z-index:8;width:300px;max-height:calc(100% - 16px);overflow:auto;padding:12px 14px 14px;border-radius:18px;background:var(--raise);box-shadow:0 12px 40px #0009;display:flex;flex-direction:column;gap:6px}
+#topt[hidden]{display:none}
+#topt .lab{color:var(--mute);font-size:14px;margin-top:4px}
+#topt .seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--desk)}
+#topt .seg button{flex:1;min-width:0;min-height:38px;border-radius:9px;font-size:15px;white-space:nowrap}
+#topt .seg button.on{background:var(--fill);color:#fff}
+#topt input[type=range]{width:100%;height:30px;accent-color:var(--blue)}
+#topt .row{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#topt input[type=color]{width:52px;height:34px;border:0;padding:0;background:none}
+#topt .danger{min-height:42px;border-radius:11px;color:var(--red);background:var(--desk);margin-top:4px}
 
 /* Menüs und Dialoge */
 #menu{position:fixed;z-index:9;min-width:236px;padding:6px;border-radius:16px;background:var(--raise);box-shadow:0 12px 40px #0008}

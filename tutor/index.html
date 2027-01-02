@@ -45,6 +45,8 @@
     <button id="tip" class="soft">Tipp</button>
     <button id="check" class="solid">Prüf mich</button>
     <button id="live" class="soft" aria-pressed="false"><i></i>Live</button>
+    <button id="mic" class="ib" aria-label="Aufnehmen und senden" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button id="snd" class="ib" aria-label="Vorlesen an oder aus"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="an" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/><path class="aus" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     <button id="chat" class="ib" aria-label="Chat ein- oder ausklappen"><svg viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 4z"/></svg></button>
   </header>
   <main>
@@ -61,10 +63,12 @@
       </div>
     </nav>
     <div id="stage"><div id="pages"></div><div id="pull"><span></span></div></div>
+    <div id="topt" role="dialog" aria-label="Werkzeug einstellen" hidden></div>
+    <div id="toggles" hidden><label class="sw"><span>Wegkritzeln löscht<small>Zickzack über Geschriebenem</small></span><input id="scribble" type="checkbox"></label><label class="sw"><span>Danach zurück zum Stift</span><input id="autoback" type="checkbox"></label></div>
     <aside id="panel">
       <div id="status"><span></span><button id="stop" hidden>Stopp</button></div>
       <div id="log" aria-live="polite"></div>
-      <form id="ask"><input id="q" placeholder="Frag zu deinem Blatt" autocomplete="off" enterkeyhint="send"><button class="send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+      <form id="ask"><input id="q" placeholder="Frag zu deinem Blatt" autocomplete="off" enterkeyhint="send"><button type="button" id="mic2" class="mic2" aria-label="Aufnehmen und senden" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button class="send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
     </aside>
   </main>
 </section>
@@ -111,7 +115,6 @@
   <h4>Schreiben</h4>
   <label for="traypos">Werkzeugleiste</label><select id="traypos"><option value="oben">Oben</option><option value="links">Links</option><option value="rechts">Rechts</option></select>
   <label class="sw"><span>Formen begradigen<small>Am Ende des Strichs kurz stillhalten</small></span><input id="shapes" type="checkbox"></label>
-  <label class="sw"><span>Nach dem Radieren zurück zum Stift</span><input id="autoback" type="checkbox"></label>
   <label class="sw"><span>Mit dem Finger zeichnen</span><input id="finger" type="checkbox"></label>
   <label class="sw"><span>Dunkles Papier</span><input id="darkpaper" type="checkbox"></label>
   <h4>Daten</h4>
