@@ -200,7 +200,7 @@ async function openBook(b){
 $('home').onclick=()=>{setLive(false);clearMarks();save();book=null;showLib()};
 
 /* Zeichnen */
-const darkPaper=()=>store.get('paper')!=='hell';
+const darkPaper=()=>store.get('paper')==='dunkel';
 const baseWidth=()=>Math.max(200,Math.min(stage.clientWidth-28,900));
 function fit(){els.forEach((el,i)=>{const [w,h]=SIZES[pages[i].size],px=Math.min(stage.clientWidth-28,baseWidth()*w/1000);el.style.width=px+'px';el.style.height=px*h/w+'px'})}
 /* Nur Blätter in Sichtweite bekommen Speicher (wichtig fürs iPad) */
@@ -481,7 +481,7 @@ $('file').onchange=async()=>{
 $('voice').onclick=()=>{$('voice').classList.toggle('on');window.speechSynthesis?.cancel()};
 $('settings').onclick=()=>$('dlg').showModal();
 $('close').onclick=()=>$('dlg').close();
-$('dlg').onclose=()=>{store.set('key',$('key').value.trim());store.set('model',$('model').value);store.set('finger',$('finger').checked?'1':'');store.set('paper',$('darkpaper').checked?'':'hell');if(book)els.forEach((el,i)=>{if(el.firstChild.width>1)paint(i)})};
+$('dlg').onclose=()=>{store.set('key',$('key').value.trim());store.set('model',$('model').value);store.set('finger',$('finger').checked?'1':'');store.set('paper',$('darkpaper').checked?'dunkel':'');if(book)els.forEach((el,i)=>{if(el.firstChild.width>1)paint(i)})};
 $('key').value=store.get('key');if(store.get('model'))$('model').value=store.get('model');$('finger').checked=!!store.get('finger');$('darkpaper').checked=darkPaper();
 addEventListener('resize',()=>{if(book){fit();scrollToPage(cur);lazy()}});
 function showChat(on){document.querySelector('aside').hidden=!on;$('chat').classList.toggle('on',on);store.set('chat',on?'':'zu');if(book){fit();scrollToPage(cur);lazy()}}
