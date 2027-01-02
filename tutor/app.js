@@ -452,6 +452,19 @@ function holdImage(q,id){
     const was=tool;cancelStroke();setTool('lasso');backTool=was;select([],[m]);activeId=id;drag=newDrag(q,0,0);
   },480);
 }
+/* Mit dem Finger auf ein Bild tippen: sofort bearbeiten. Wischen scrollt weiterhin. */
+{let tap=null;
+ stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')tap=e.isPrimary&&e.target.closest('.paper')&&!e.target.closest('.selbox')?{id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp}:null},true);
+ stage.addEventListener('pointercancel',e=>{if(tap?.id===e.pointerId)tap=null},true);
+ stage.addEventListener('pointerup',e=>{
+   const t=tap;if(!t||t.id!==e.pointerId)return;tap=null;
+   const d=e.target.closest('.paper');
+   if(!d||tool==='lasso'||tool==='laser'||e.timeStamp-t.at>450||Math.hypot(e.clientX-t.x,e.clientY-t.y)>12||performance.now()-penAt<700)return;
+   const p=d.p,r=d.getBoundingClientRect(),[w,h]=SIZES[p.pg.size],x=(e.clientX-r.left)*w/r.width,y=(e.clientY-r.top)*h/r.height;
+   const m=[...p.pg.images].reverse().find(m=>x>m.x&&x<m.x+m.w&&y>m.y&&y<m.y+m.h);if(!m)return;
+   if(activeId!==null)cancelStroke();if(p!==paper||!p.ctx||p.todo)activate(p.i);
+   const was=tool;setTool('lasso');backTool=was;select([],[m]);
+ },true);}
 function move(e){
   if(e.pointerId!==activeId)return;
   let list=e.getCoalescedEvents?.();if(!list||!list.length)list=[e];
