@@ -11,7 +11,12 @@ def rep(a,b,n=1):
     global s
     assert s.count(a)==n,(a,s.count(a));s=s.replace(a,b)
 s=s.replace('ausgabenB','ausgabenR')
-R='''Kategorien und Grenzen|Категории и лимиты
+R='''Standard|Стандарт
+Comic|Комикс
+Aquarell|Акварель
+Neon|Неон
+Design|Оформление
+Kategorien und Grenzen|Категории и лимиты
 ausgegeben|потрачено
 übrig|осталось
 Einmalige Buchungen|Разовые расходы
