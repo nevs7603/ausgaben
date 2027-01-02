@@ -11,7 +11,14 @@ def rep(a,b,n=1):
     global s
     assert s.count(a)==n,(a,s.count(a));s=s.replace(a,b)
 s=s.replace('ausgabenB','ausgabenR')
-R='''Kategorien und Grenzen|Категории и лимиты
+R='''Tippe auf|Нажмите
+Nicht zu sehen?|Не видно?
+Dann zuerst hier:|Сначала нажмите сюда:
+links neben|слева от
+rechts neben|справа от
+der Adresse|адреса
+oder|или
+Kategorien und Grenzen|Категории и лимиты
 ausgegeben|потрачено
 übrig|осталось
 Einmalige Buchungen|Разовые расходы
