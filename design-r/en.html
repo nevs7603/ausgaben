@@ -165,6 +165,8 @@ h2.sec{color:var(--mut);margin:0 4px 6px}
 
 .sw{border-radius:0}.sw:first-child{border-top:0}
 .bottom #openstats{width:90px;background:none;color:var(--mut)}
+.bottom.instats #home{color:var(--mut)}.bottom.instats #openstats{color:var(--fg)}
+#stats{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 #add #amount:focus{outline:none}
 
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
@@ -667,7 +669,11 @@ function stats(){
   $('topitems').replaceChildren(...all.slice(0,5).map(x=>row({name:x.name,cents:x.c},'')));
   if(!all.length)$('topitems').append(el('div','meta',t('Keine Ausgaben.')));
 }
-$('openstats').onclick=()=>{stats();$('stats').showModal();$('stats').scrollTop=0};
+/* die untere Leiste wandert in die Statistik und beim Schließen wieder zurück */
+const bar=document.querySelector('.bottom');
+$('openstats').onclick=()=>{stats();$('stats').append(bar);bar.classList.add('instats');$('stats').showModal();$('stats').scrollTop=0};
+$('stats').addEventListener('close',()=>{$('stats').before(bar);bar.classList.remove('instats')});
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='openstats'&&$('stats').open)$('stats').close()},true);
 $('range').onclick=e=>{if(e.target.dataset.m!=null){span=+e.target.dataset.m;stats()}};
 $('closestats').onclick=()=>$('stats').close();
 $('cat').onclick=e=>{if(e.target.dataset.c)setCat(e.target.dataset.c)};
